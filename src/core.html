@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="fi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Idle Clicker Game</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "AbeeZee", "Segoe UI", sans-serif;
+      background: linear-gradient(to right, #240e63, #480838, #580838, #480838, #0a031d);
+      color: #fff;
+    }
+    main {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+    .game {
+      width: min(760px, 100%);
+      text-align: center;
+    }
+    h1 {
+      margin: 0 0 24px;
+      text-shadow: 2px 2px 5px #7e5c56;
+    }
+    .coins {
+      min-height: 44px;
+      font-size: 36px;
+      text-shadow: 2px 2px 5px #4f3222;
+    }
+    #clickButton {
+      width: min(360px, 80vw);
+      min-height: 76px;
+      border: 0;
+      border-radius: 15px;
+      background: #2c098b;
+      color: #fff;
+      cursor: pointer;
+      font-size: 24px;
+    }
+    #clickButton:hover { background: #3a10b2; }
+    button:focus-visible { outline: 3px solid #ffd36a; outline-offset: 4px; }
+    button:disabled { cursor: not-allowed; opacity: .55; }
+    .upgrades {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 28px;
+    }
+    .upgrade {
+      padding: 14px;
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 12px;
+      background: rgba(88, 8, 56, .75);
+    }
+    .upgrade h2 { margin: 0 0 8px; font-size: 18px; }
+    .upgrade p { margin: 0 0 12px; }
+    .upgrade button, #resetButton {
+      width: 100%;
+      min-height: 44px;
+      border: 0;
+      border-radius: 8px;
+      background: #580838;
+      color: #fff;
+      cursor: pointer;
+      font: inherit;
+    }
+    #resetButton { width: min(360px, 80vw); margin-top: 16px; }
+    #status { min-height: 24px; margin: 12px 0 0; }
+    @media (max-width: 560px) {
+      main { padding: 16px; }
+      .upgrades { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="game" aria-labelledby="gameTitle">
+      <h1 id="gameTitle">Idle Clicker Game</h1>
+      <p class="coins" aria-live="polite">Coins: <strong id="coinCount">0</strong></p>
+      <button id="clickButton" type="button" aria-label="Click to earn coins">Click Me!</button>
+      <div class="upgrades">
+        <section class="upgrade">
+          <h2>Click Upgrade</h2>
+          <p id="clickInfo">Level 0 · 1 per click</p>
+          <button id="buyClick" type="button">Buy (10)</button>
+        </section>
+        <section class="upgrade">
+          <h2>Idle Upgrade</h2>
+          <p id="idleInfo">Level 0 · 0 per second</p>
+          <button id="buyIdle" type="button">Buy (25)</button>
+        </section>
+      </div>
+      <p id="status" role="status" aria-live="polite"></p>
+      <button id="resetButton" type="button">Reset Game</button>
+    </section>
+  </main>
+  <script>
+    const STORAGE_KEY = "idleClickerSave";
+    const freshState = () => ({
+      coins: 0,
+      clickLevel: 0,
+      coinsPerClick: 1,
+      clickCost: 10,
+      idleLevel: 0,
+      coinsPerSecond: 0,
+      idleCost: 25
+    });
+
+    function loadState() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        if (saved && Number.isFinite(saved.coins) && Number.isInteger(saved.clickLevel)
+            && Number.isFinite(saved.coinsPerClick) && Number.isFinite(saved.clickCost)
+            && Number.isInteger(saved.idleLevel) && Number.isFinite(saved.coinsPerSecond)
+            && Number.isFinite(saved.idleCost)) {
+          return saved;
+        }
+      } catch (error) {
+        console.error("Could not load the saved game.", error);
+      }
+      return freshState();
+    }
+
+    let state = loadState();
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function render() {
+      document.getElementById("coinCount").textContent = Math.floor(state.coins);
+      document.getElementById("clickInfo").textContent =
+        `Level ${state.clickLevel} · ${state.coinsPerClick} per click`;
+      document.getElementById("idleInfo").textContent =
+        `Level ${state.idleLevel} · ${state.coinsPerSecond} per second`;
+      document.getElementById("buyClick").disabled = state.coins < state.clickCost;
+      document.getElementById("buyIdle").disabled = state.coins < state.idleCost;
+      document.getElementById("buyClick").textContent = `Buy (${state.clickCost})`;
+      document.getElementById("buyIdle").textContent = `Buy (${state.idleCost})`;
+    }
+
+    document.getElementById("clickButton").addEventListener("click", () => {
+      state.coins += state.coinsPerClick;
+      saveState();
+      render();
+    });
+
+    document.getElementById("buyClick").addEventListener("click", () => {
+      if (state.coins < state.clickCost) {
+        document.getElementById("status").textContent = "Not enough coins.";
+        return;
+      }
+      state.coins -= state.clickCost;
+      state.clickLevel += 1;
+      state.coinsPerClick += 1;
+      state.clickCost = Math.ceil(state.clickCost * 1.65);
+      document.getElementById("status").textContent = "";
+      saveState();
+      render();
+    });
+
+    document.getElementById("buyIdle").addEventListener("click", () => {
+      if (state.coins < state.idleCost) {
+        document.getElementById("status").textContent = "Not enough coins.";
+        return;
+      }
+      state.coins -= state.idleCost;
+      state.idleLevel += 1;
+      state.coinsPerSecond += 1;
+      state.idleCost = Math.ceil(state.idleCost * 1.75);
+      document.getElementById("status").textContent = "";
+      saveState();
+      render();
+    });
+
+    document.getElementById("resetButton").addEventListener("click", () => {
+      state = freshState();
+      document.getElementById("status").textContent = "";
+      saveState();
+      render();
+    });
+
+    setInterval(() => {
+      if (state.coinsPerSecond > 0) {
+        state.coins += state.coinsPerSecond;
+        saveState();
+        render();
+      }
+    }, 1000);
+
+    render();
+  </script>
+</body>
+</html>

@@ -1,0 +1,248 @@
+import http from 'node:http';
+import fsp from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { CanvasError, createCanvas, joinSession } from '@github/copilot-sdk/extension';
+import declaration from './extension.json' with { type: 'json' };
+
+const extensionDir = path.dirname(fileURLToPath(import.meta.url));
+const gameHtml = await fsp.readFile(path.join(extensionDir, 'game.html'), 'utf8');
+const canvasId = 'idle-clicker-canvas';
+const copilotHome = process.env.COPILOT_HOME
+  ? process.env.COPILOT_HOME
+  : path.join(os.homedir(), '.copilot');
+const dataDir = path.join(copilotHome, 'extension-data', canvasId);
+const stateFile = path.join(dataDir, 'state.json');
+const servers = new Map();
+const states = new Map();
+
+function freshState() {
+  return {
+    coins: 0,
+    clickLevel: 0,
+    coinsPerClick: 1,
+    clickCost: 10,
+    idleLevel: 0,
+    coinsPerSecond: 0,
+    idleCost: 25,
+  };
+}
+
+function validState(state) {
+  return state && typeof state === 'object'
+    && Number.isFinite(state.coins) && state.coins >= 0
+    && Number.isInteger(state.clickLevel) && state.clickLevel >= 0
+    && Number.isFinite(state.coinsPerClick) && state.coinsPerClick >= 1
+    && Number.isFinite(state.clickCost) && state.clickCost >= 10
+    && Number.isInteger(state.idleLevel) && state.idleLevel >= 0
+    && Number.isFinite(state.coinsPerSecond) && state.coinsPerSecond >= 0
+    && Number.isFinite(state.idleCost) && state.idleCost >= 25;
+}
+
+async function loadState() {
+  await fsp.mkdir(dataDir, { recursive: true });
+  try {
+    await fsp.access(stateFile);
+  } catch {
+    return new Map();
+  }
+
+  let stored;
+  try {
+    stored = JSON.parse(await fsp.readFile(stateFile, 'utf8'));
+  } catch {
+    throw new CanvasError('corrupt_storage', 'The saved game state is corrupt.');
+  }
+
+  if (stored.format !== 'idle-clicker-state' || stored.version !== 1
+      || !stored.records || typeof stored.records !== 'object') {
+    throw new CanvasError('invalid_storage', 'The saved game state is unrecognized.');
+  }
+
+  const records = new Map();
+  for (const [instanceId, state] of Object.entries(stored.records)) {
+    if (!validState(state)) {
+      throw new CanvasError('corrupt_storage', 'The saved game state is corrupt.');
+    }
+    records.set(instanceId, state);
+  }
+  return records;
+}
+
+async function saveStates() {
+  await fsp.mkdir(dataDir, { recursive: true });
+  const document = {
+    format: 'idle-clicker-state',
+    version: 1,
+    records: Object.fromEntries(states),
+  };
+  const temporary = path.join(
+    dataDir,
+    `.state-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}.tmp`
+  );
+  await fsp.writeFile(temporary, JSON.stringify(document), 'utf8');
+  await fsp.rename(temporary, stateFile);
+}
+
+function getState(instanceId) {
+  if (!states.has(instanceId)) states.set(instanceId, freshState());
+  return states.get(instanceId);
+}
+
+function sendJson(response, status, value) {
+  response.writeHead(status, {
+    'Content-Type': 'application/json',
+    'Cache-Control': 'no-store',
+  });
+  response.end(JSON.stringify(value));
+}
+
+function startServer(instanceId) {
+  if (servers.has(instanceId)) return servers.get(instanceId);
+
+  const server = http.createServer(async (request, response) => {
+    try {
+      const url = new URL(request.url, 'http://127.0.0.1');
+      if (request.method === 'GET' && url.pathname === '/') {
+        response.writeHead(200, {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-store',
+        });
+        response.end(gameHtml);
+        return;
+      }
+      if (request.method === 'GET' && url.pathname === '/state') {
+        sendJson(response, 200, getState(instanceId));
+        return;
+      }
+      if (request.method !== 'POST') {
+        sendJson(response, 404, { error: 'Not found' });
+        return;
+      }
+
+      const state = getState(instanceId);
+      if (url.pathname === '/click') {
+        state.coins += state.coinsPerClick;
+      } else if (url.pathname === '/buy-click') {
+        if (state.coins < state.clickCost) {
+          sendJson(response, 400, { error: 'Not enough coins.' });
+          return;
+        }
+        state.coins -= state.clickCost;
+        state.clickLevel += 1;
+        state.coinsPerClick += 1;
+        state.clickCost = Math.ceil(state.clickCost * 1.65);
+      } else if (url.pathname === '/buy-idle') {
+        if (state.coins < state.idleCost) {
+          sendJson(response, 400, { error: 'Not enough coins.' });
+          return;
+        }
+        state.coins -= state.idleCost;
+        state.idleLevel += 1;
+        state.coinsPerSecond += 1;
+        state.idleCost = Math.ceil(state.idleCost * 1.75);
+      } else if (url.pathname === '/reset') {
+        states.set(instanceId, freshState());
+      } else {
+        sendJson(response, 404, { error: 'Not found' });
+        return;
+      }
+
+      await saveStates();
+      sendJson(response, 200, getState(instanceId));
+    } catch (error) {
+      sendJson(response, 500, { error: 'Could not save the game state.' });
+    }
+  });
+
+  server.listen(0, '127.0.0.1');
+  servers.set(instanceId, server);
+  return server;
+}
+
+async function open({ instanceId }) {
+  const server = startServer(instanceId);
+  if (!server.listening) {
+    await new Promise((resolve, reject) => {
+      server.once('listening', resolve);
+      server.once('error', reject);
+    });
+  }
+  return `http://127.0.0.1:${server.address().port}/`;
+}
+
+async function actionClick(instanceId) {
+  const state = getState(instanceId);
+  state.coins += state.coinsPerClick;
+  await saveStates();
+  return { coins: state.coins, coinsPerClick: state.coinsPerClick };
+}
+
+async function buyClick(instanceId) {
+  const state = getState(instanceId);
+  if (state.coins < state.clickCost) {
+    throw new CanvasError('insufficient_coins', 'Not enough coins.');
+  }
+  state.coins -= state.clickCost;
+  state.clickLevel += 1;
+  state.coinsPerClick += 1;
+  state.clickCost = Math.ceil(state.clickCost * 1.65);
+  await saveStates();
+  return state;
+}
+
+async function buyIdle(instanceId) {
+  const state = getState(instanceId);
+  if (state.coins < state.idleCost) {
+    throw new CanvasError('insufficient_coins', 'Not enough coins.');
+  }
+  state.coins -= state.idleCost;
+  state.idleLevel += 1;
+  state.coinsPerSecond += 1;
+  state.idleCost = Math.ceil(state.idleCost * 1.75);
+  await saveStates();
+  return state;
+}
+
+async function resetGame(instanceId) {
+  states.set(instanceId, freshState());
+  await saveStates();
+  return getState(instanceId);
+}
+
+for (const [instanceId, state] of await loadState()) {
+  states.set(instanceId, state);
+}
+
+setInterval(() => {
+  for (const state of states.values()) {
+    if (state.coinsPerSecond > 0) state.coins += state.coinsPerSecond;
+  }
+  if (states.size > 0) saveStates().catch(() => {});
+}, 1000);
+
+const actionHandlers = {
+  click: async ({ instanceId }) => actionClick(instanceId),
+  buy_click_upgrade: async ({ instanceId }) => buyClick(instanceId),
+  buy_idle_upgrade: async ({ instanceId }) => buyIdle(instanceId),
+  reset_game: async ({ instanceId }) => resetGame(instanceId),
+};
+
+await joinSession({
+  canvases: declaration.canvases.map(canvas => createCanvas({
+    ...canvas,
+    actions: canvas.actions?.map(action => ({
+      ...action,
+      handler: actionHandlers[action.name],
+    })),
+    open,
+    onClose: async ({ instanceId }) => {
+      const server = servers.get(instanceId);
+      if (server) {
+        await new Promise(resolve => server.close(resolve));
+        servers.delete(instanceId);
+      }
+    },
+  })),
+});
