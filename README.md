@@ -4,6 +4,7 @@ Projektin nimi:  Idle clicker
 Päivämäärä: 4.12.26
 Versionumero: 0.0.0
 Laatija(t): Kasper, Lenni, Mico
+Lue Editissä jos haluat saada selvää.
 
 1.	Yhteenveto ja Esittely
 Idle fantasia ”Cookie clicker” tyylinen sivusto peli, jossa käyttäjä saa rahaa painamalla esinettä. Käyttäjä voi ostaa rahallaan päivityksiä, joitten avulla hän voi saada enemmän rahaa. 
