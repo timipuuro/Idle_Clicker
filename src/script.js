@@ -1,6 +1,19 @@
-const STORAGE_KEY = "idleFantasiaSave";
-const canvas = document.getElementById("gameCanvas");
-const context = canvas.getContext("2d");
+ const STORAGE_KEY = "idleFantasiaSave";
+    const canvas = document.getElementById("gameCanvas");
+    const context = canvas.getContext("2d");
+    let coins = 0;
+    let CoinsPerClick = 1;
+
+    const coinRadius = 116;
+    const coinCenterX = canvas.width / 2;
+    const coinCenterY = canvas.height / 2;
+
+    try {
+      const saved = Number.parseInt(localStorage.getItem(STORAGE_KEY), 10);
+      if (Number.isFinite(saved) && saved >= 0) coins = saved;
+    } catch (error) {
+      console.error("Could not load the saved game.", error);
+    }
 
 let coins = 0;
 let autoClickerCost = 10;
@@ -19,121 +32,41 @@ document.getElementById("menuButton").addEventListener("click", () => {
 });
 
 
-    var input = document.getElementById("Popup");
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      const gradient = context.createRadialGradient(coinCenterX, coinCenterY, 40, coinCenterX, coinCenterY, 300);
+      gradient.addColorStop(0, "#7657d6");
+      gradient.addColorStop(1, "#16082f");
+      context.fillStyle = gradient;
+      context.fillRect(0, 0, canvas.width, canvas.height);
 
+      context.beginPath();
+      context.arc(coinCenterX, coinCenterY, coinRadius, 0, Math.PI * 2);
+      context.fillStyle = "#f3b82d";
+      context.shadowColor = "rgba(255, 211, 106, .8)";
+      context.shadowBlur = 28;
+      
+      context.fill();
+      context.shadowBlur = 0;
 
-input.addEventListener("keypress", function(event) {
-
-  if (event.key === "Enter") {
-   
-    event.preventDefault();
-    
-    document.getElementById("myBtn").click();
-  }
-});
-
-
-function loadGameState() {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (!saved) return;
-
-    if (!saved.startsWith("{")) {
-      const legacyCoins = Number.parseInt(saved, 10);
-      if (Number.isFinite(legacyCoins) && legacyCoins >= 0) coins = legacyCoins;
-      return;
+      
     }
 
-    const state = JSON.parse(saved);
-    const savedCoins = Number(state.coins);
-    const savedAutoClickerCost = Number(state.autoClickerCost);
-    const savedAutoClickerCount = Number(state.autoClickerCount);
-    const savedMultiplierCost = Number(state.multiplierCost);
-    const savedMultiplier = Number(state.multiplier);
+    function showCoinPopup(amount, x, y) {
+      const popup = document.createElement("span");
+      popup.className = "coin-popup";
+      popup.textContent = `+${amount}`;
+      popup.setAttribute("aria-hidden", "true");
+      popup.style.left = `${x + 12}px`;
+      popup.style.top = `${y - 18}px`;
+      popup.addEventListener("animationend", () => popup.remove(), { once: true });
+      document.body.appendChild(popup);
+    }
 
-    coins = Number.isFinite(savedCoins) && savedCoins >= 0 ? savedCoins : 0;
-    autoClickerCost = Number.isFinite(savedAutoClickerCost) && savedAutoClickerCost >= 10
-      ? savedAutoClickerCost : 10;
-    autoClickerCount = Number.isFinite(savedAutoClickerCount) && savedAutoClickerCount >= 0
-      ? savedAutoClickerCount : 0;
-    multiplierCost = Number.isFinite(savedMultiplierCost) && savedMultiplierCost >= 10
-      ? savedMultiplierCost : 10;
-    multiplier = Number.isFinite(savedMultiplier) && savedMultiplier >= 1
-      ? savedMultiplier : 1;
-  } catch (error) {
-    console.error("Could not load the saved game.", error);
-  }
-}
-
-function saveGameState() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify({
-    coins,
-    autoClickerCost,
-    autoClickerCount,
-    multiplierCost,
-    multiplier
-  }));
-}
-
-function draw() {
-  document.getElementById("coinCount").textContent = String(coins);
-  document.getElementById("autoClicker").textContent =
-    `Auto-clicker: ${autoClickerCost} (${autoClickerCount})`;
-  document.getElementById("multiplier").textContent =
-    `Multiplier: ${multiplierCost} (x${multiplier})`;
-
-  context.clearRect(0, 0, canvas.width, canvas.height);
-  const gradient = context.createRadialGradient(450, 260, 40, 450, 260, 300);
-  gradient.addColorStop(0, "#7657d6");
-  gradient.addColorStop(1, "#16082f");
-  context.fillStyle = gradient;
-  context.fillRect(0, 0, canvas.width, canvas.height);
-
-  context.beginPath();
-  context.arc(450, 260, 116, 0, Math.PI * 2);
-  context.fillStyle = "#f3b82d";
-  context.shadowColor = "rgba(255, 211, 106, .8)";
-  context.shadowBlur = 28;
-  context.fill();
-  context.shadowBlur = 0;
-
-  context.beginPath();
-  context.arc(450, 260, 76, 0, Math.PI * 2);
-  context.fillStyle = "#fff0a6";
-  context.fill();
-
-  context.fillStyle = "#5a3917";
-  context.font = "700 48px Segoe UI";
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  context.fillText("+", 450, 260);
-}
-
-function earnCoins(amount = multiplier) {
-  coins += amount;
-  saveGameState();
-  draw();
-}
-
-function canvasPoint(event) {
-  const rect = canvas.getBoundingClientRect();
-  return {
-    x: (event.clientX - rect.left) * canvas.width / rect.width,
-    y: (event.clientY - rect.top) * canvas.height / rect.height
-  };
-}
-
-function isOverSymbol(event) {
-  const point = canvasPoint(event);
-  return Math.hypot(point.x - 450, point.y - 260) <= 116;
-}
-
-function startAutoClicker() {
-  if (autoClickTimer !== null) return;
-
-  autoClickTimer = window.setInterval(() => {
-    if (hoveringSymbol && autoClickerCount > 0) {
-      earnCoins(autoClickerCount * multiplier);
+    function earnCoin(x, y) {
+      coins += CoinsPerClick;
+      save();
+      draw();
+      showCoinPopup(CoinsPerClick, x, y);
     }
   }, 100);
 }
@@ -199,5 +132,27 @@ document.getElementById("resetButton").addEventListener("click", () => {
   draw();
 });
 
-loadGameState();
-draw();
+    canvas.addEventListener("click", (event) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = (event.clientX - rect.left) * canvas.width / rect.width;
+      const y = (event.clientY - rect.top) * canvas.height / rect.height;
+      if (Math.hypot(x - coinCenterX, y - coinCenterY) <= coinRadius) {
+        earnCoin(event.clientX, event.clientY);
+      }
+    });
+
+    canvas.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        const rect = canvas.getBoundingClientRect();
+        earnCoin(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      }
+    });
+
+    document.getElementById("resetButton").addEventListener("click", () => {
+      coins = 0;
+      save();
+      draw();
+    });
+
+    draw();
