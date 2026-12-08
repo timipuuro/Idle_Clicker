@@ -23,9 +23,9 @@ function freshState() {
     clickLevel: 0,
     coinsPerClick: 1,
     clickCost: 10,
-    idleLevel: 0,
+    autoLevel: 0,
     coinsPerSecond: 0,
-    idleCost: 25,
+    autoCost: 25,
   };
 }
 
@@ -35,9 +35,9 @@ function validState(state) {
     && Number.isInteger(state.clickLevel) && state.clickLevel >= 0
     && Number.isFinite(state.coinsPerClick) && state.coinsPerClick >= 1
     && Number.isFinite(state.clickCost) && state.clickCost >= 10
-    && Number.isInteger(state.idleLevel) && state.idleLevel >= 0
+    && Number.isInteger(state.autoLevel) && state.autoLevel >= 0
     && Number.isFinite(state.coinsPerSecond) && state.coinsPerSecond >= 0
-    && Number.isFinite(state.idleCost) && state.idleCost >= 25;
+    && Number.isFinite(state.autoCost) && state.autoCost >= 25;
 }
 
 async function loadState() {
@@ -55,17 +55,34 @@ async function loadState() {
     throw new CanvasError('corrupt_storage', 'The saved game state is corrupt.');
   }
 
-  if (stored.format !== 'idle-clicker-state' || stored.version !== 1
-      || !stored.records || typeof stored.records !== 'object') {
+  if (!stored.records || typeof stored.records !== 'object') {
+    throw new CanvasError('invalid_storage', 'The saved game state is unrecognized.');
+  }
+
+  const supportedFormat =
+    (stored.format === 'idle-fantasia-state' && stored.version === 1)
+    || (stored.format === 'idle-clicker-state' && stored.version === 1);
+  if (!supportedFormat) {
     throw new CanvasError('invalid_storage', 'The saved game state is unrecognized.');
   }
 
   const records = new Map();
   for (const [instanceId, state] of Object.entries(stored.records)) {
-    if (!validState(state)) {
+    const migrated = stored.format === 'idle-clicker-state'
+      ? {
+          coins: state.coins,
+          clickLevel: state.clickLevel,
+          coinsPerClick: state.coinsPerClick,
+          clickCost: state.clickCost,
+          autoLevel: state.idleLevel,
+          coinsPerSecond: state.coinsPerSecond,
+          autoCost: state.idleCost,
+        }
+      : state;
+    if (!validState(migrated)) {
       throw new CanvasError('corrupt_storage', 'The saved game state is corrupt.');
     }
-    records.set(instanceId, state);
+    records.set(instanceId, migrated);
   }
   return records;
 }
@@ -73,7 +90,7 @@ async function loadState() {
 async function saveStates() {
   await fsp.mkdir(dataDir, { recursive: true });
   const document = {
-    format: 'idle-clicker-state',
+    format: 'idle-fantasia-state',
     version: 1,
     records: Object.fromEntries(states),
   };
@@ -133,15 +150,15 @@ function startServer(instanceId) {
         state.clickLevel += 1;
         state.coinsPerClick += 1;
         state.clickCost = Math.ceil(state.clickCost * 1.65);
-      } else if (url.pathname === '/buy-idle') {
-        if (state.coins < state.idleCost) {
+      } else if (url.pathname === '/buy-auto') {
+        if (state.coins < state.autoCost) {
           sendJson(response, 400, { error: 'Not enough coins.' });
           return;
         }
-        state.coins -= state.idleCost;
-        state.idleLevel += 1;
+        state.coins -= state.autoCost;
+        state.autoLevel += 1;
         state.coinsPerSecond += 1;
-        state.idleCost = Math.ceil(state.idleCost * 1.75);
+        state.autoCost = Math.ceil(state.autoCost * 1.75);
       } else if (url.pathname === '/reset') {
         states.set(instanceId, freshState());
       } else {
@@ -151,7 +168,7 @@ function startServer(instanceId) {
 
       await saveStates();
       sendJson(response, 200, getState(instanceId));
-    } catch (error) {
+    } catch {
       sendJson(response, 500, { error: 'Could not save the game state.' });
     }
   });
@@ -192,15 +209,15 @@ async function buyClick(instanceId) {
   return state;
 }
 
-async function buyIdle(instanceId) {
+async function buyAuto(instanceId) {
   const state = getState(instanceId);
-  if (state.coins < state.idleCost) {
+  if (state.coins < state.autoCost) {
     throw new CanvasError('insufficient_coins', 'Not enough coins.');
   }
-  state.coins -= state.idleCost;
-  state.idleLevel += 1;
+  state.coins -= state.autoCost;
+  state.autoLevel += 1;
   state.coinsPerSecond += 1;
-  state.idleCost = Math.ceil(state.idleCost * 1.75);
+  state.autoCost = Math.ceil(state.autoCost * 1.75);
   await saveStates();
   return state;
 }
@@ -225,7 +242,7 @@ setInterval(() => {
 const actionHandlers = {
   click: async ({ instanceId }) => actionClick(instanceId),
   buy_click_upgrade: async ({ instanceId }) => buyClick(instanceId),
-  buy_idle_upgrade: async ({ instanceId }) => buyIdle(instanceId),
+  buy_auto_upgrade: async ({ instanceId }) => buyAuto(instanceId),
   reset_game: async ({ instanceId }) => resetGame(instanceId),
 };
 

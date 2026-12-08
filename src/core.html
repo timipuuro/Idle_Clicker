@@ -3,16 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Idle Clicker Game</title>
+  <title>Idle Fantasia</title>
   <style>
     :root { color-scheme: dark; }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       min-height: 100vh;
-      font-family: "AbeeZee", "Segoe UI", sans-serif;
-      background: linear-gradient(to right, #240e63, #480838, #580838, #480838, #0a031d);
+      overflow: hidden;
+      font-family: "Segoe UI", sans-serif;
       color: #fff;
+      background: linear-gradient(135deg, #240e63, #480838, #0a031d);
     }
     main {
       min-height: 100vh;
@@ -25,176 +26,136 @@
       text-align: center;
     }
     h1 {
-      margin: 0 0 24px;
+      margin: 0 0 16px;
       text-shadow: 2px 2px 5px #7e5c56;
     }
-    .coins {
+    #status {
       min-height: 44px;
+      margin: 0 0 16px;
       font-size: 36px;
       text-shadow: 2px 2px 5px #4f3222;
     }
-    #clickButton {
-      width: min(360px, 80vw);
-      min-height: 76px;
-      border: 0;
-      border-radius: 15px;
-      background: #2c098b;
-      color: #fff;
-      cursor: pointer;
-      font-size: 24px;
-    }
-    #clickButton:hover { background: #3a10b2; }
-    button:focus-visible { outline: 3px solid #ffd36a; outline-offset: 4px; }
-    button:disabled { cursor: not-allowed; opacity: .55; }
-    .upgrades {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 12px;
-      margin-top: 28px;
-    }
-    .upgrade {
-      padding: 14px;
-      border: 1px solid rgba(255,255,255,.12);
-      border-radius: 12px;
-      background: rgba(88, 8, 56, .75);
-    }
-    .upgrade h2 { margin: 0 0 8px; font-size: 18px; }
-    .upgrade p { margin: 0 0 12px; }
-    .upgrade button, #resetButton {
+    canvas {
       width: 100%;
-      min-height: 44px;
-      border: 0;
-      border-radius: 8px;
-      background: #580838;
-      color: #fff;
+      height: min(520px, 65vh);
+      display: block;
+      border: 1px solid rgba(255,255,255,.14);
+      border-radius: 16px;
+      background: #16082f;
       cursor: pointer;
-      font: inherit;
     }
-    #resetButton { width: min(360px, 80vw); margin-top: 16px; }
-    #status { min-height: 24px; margin: 12px 0 0; }
-    @media (max-width: 560px) {
-      main { padding: 16px; }
-      .upgrades { grid-template-columns: 1fr; }
+    canvas:focus-visible {
+      outline: 3px solid #ffd36a;
+      outline-offset: 4px;
+    }
+    #resetButton {
+      min-height: 44px;
+      margin-top: 16px;
+      padding: 10px 18px;
+      border: 0;
+      border-radius: 10px;
+      background: #681b42;
+      color: #fff;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    #resetButton:focus-visible {
+      outline: 3px solid #ffd36a;
+      outline-offset: 3px;
     }
   </style>
 </head>
 <body>
   <main>
     <section class="game" aria-labelledby="gameTitle">
-      <h1 id="gameTitle">Idle Clicker Game</h1>
-      <p class="coins" aria-live="polite">Coins: <strong id="coinCount">0</strong></p>
-      <button id="clickButton" type="button" aria-label="Click to earn coins">Click Me!</button>
-      <div class="upgrades">
-        <section class="upgrade">
-          <h2>Click Upgrade</h2>
-          <p id="clickInfo">Level 0 · 1 per click</p>
-          <button id="buyClick" type="button">Buy (10)</button>
-        </section>
-        <section class="upgrade">
-          <h2>Idle Upgrade</h2>
-          <p id="idleInfo">Level 0 · 0 per second</p>
-          <button id="buyIdle" type="button">Buy (25)</button>
-        </section>
-      </div>
-      <p id="status" role="status" aria-live="polite"></p>
-      <button id="resetButton" type="button">Reset Game</button>
+      <h1 id="gameTitle">Idle Fantasia</h1>
+      <p id="status" role="status" aria-live="polite">Raha: <strong id="coinCount">0</strong></p>
+      <canvas
+      type="button"
+        id="gameCanvas"
+        width="900"
+        height="520"
+        tabindex="0"
+        
+      ></canvas>
+      <button id="resetButton" type="button">Nollaa peli</button>
     </section>
   </main>
   <script>
-    const STORAGE_KEY = "idleClickerSave";
-    const freshState = () => ({
-      coins: 0,
-      clickLevel: 0,
-      coinsPerClick: 1,
-      clickCost: 10,
-      idleLevel: 0,
-      coinsPerSecond: 0,
-      idleCost: 25
-    });
+    const STORAGE_KEY = "idleFantasiaSave";
+    const canvas = document.getElementById("gameCanvas");
+    const context = canvas.getContext("2d");
+    let coins = 0;
 
-    function loadState() {
-      try {
-        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-        if (saved && Number.isFinite(saved.coins) && Number.isInteger(saved.clickLevel)
-            && Number.isFinite(saved.coinsPerClick) && Number.isFinite(saved.clickCost)
-            && Number.isInteger(saved.idleLevel) && Number.isFinite(saved.coinsPerSecond)
-            && Number.isFinite(saved.idleCost)) {
-          return saved;
-        }
-      } catch (error) {
-        console.error("Could not load the saved game.", error);
-      }
-      return freshState();
+    try {
+      const saved = Number.parseInt(localStorage.getItem(STORAGE_KEY), 10);
+      if (Number.isFinite(saved) && saved >= 0) coins = saved;
+    } catch (error) {
+      console.error("Could not load the saved game.", error);
     }
 
-    let state = loadState();
-
-    function saveState() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    function save() {
+      localStorage.setItem(STORAGE_KEY, String(coins));
     }
 
-    function render() {
-      document.getElementById("coinCount").textContent = Math.floor(state.coins);
-      document.getElementById("clickInfo").textContent =
-        `Level ${state.clickLevel} · ${state.coinsPerClick} per click`;
-      document.getElementById("idleInfo").textContent =
-        `Level ${state.idleLevel} · ${state.coinsPerSecond} per second`;
-      document.getElementById("buyClick").disabled = state.coins < state.clickCost;
-      document.getElementById("buyIdle").disabled = state.coins < state.idleCost;
-      document.getElementById("buyClick").textContent = `Buy (${state.clickCost})`;
-      document.getElementById("buyIdle").textContent = `Buy (${state.idleCost})`;
+    function draw() {
+      document.getElementById("coinCount").textContent = String(coins);
+
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      const gradient = context.createRadialGradient(450, 260, 40, 450, 260, 300);
+      gradient.addColorStop(0, "#7657d6");
+      gradient.addColorStop(1, "#16082f");
+      context.fillStyle = gradient;
+      context.fillRect(0, 0, canvas.width, canvas.height);
+
+      context.beginPath();
+      context.arc(450, 260, 116, 0, Math.PI * 2);
+      context.fillStyle = "#f3b82d";
+      context.shadowColor = "rgba(255, 211, 106, .8)";
+      context.shadowBlur = 28;
+      context.fill();
+      context.shadowBlur = 0;
+
+      context.beginPath();
+      context.arc(450, 260, 76, 0, Math.PI * 2);
+      context.fillStyle = "#fff0a6";
+      context.fill();
+
+      context.fillStyle = "#5a3917";
+      context.font = "700 48px Segoe UI";
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.fillText("+", 450, 260);
     }
 
-    document.getElementById("clickButton").addEventListener("click", () => {
-      state.coins += state.coinsPerClick;
-      saveState();
-      render();
+    function earnCoin() {
+      coins += 1;
+      save();
+      draw();
+    }
+
+    canvas.addEventListener("click", (event) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = (event.clientX - rect.left) * canvas.width / rect.width;
+      const y = (event.clientY - rect.top) * canvas.height / rect.height;
+      if (Math.hypot(x - 450, y - 260) <= 116) earnCoin();
     });
 
-    document.getElementById("buyClick").addEventListener("click", () => {
-      if (state.coins < state.clickCost) {
-        document.getElementById("status").textContent = "Not enough coins.";
-        return;
+    canvas.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        earnCoin();
       }
-      state.coins -= state.clickCost;
-      state.clickLevel += 1;
-      state.coinsPerClick += 1;
-      state.clickCost = Math.ceil(state.clickCost * 1.65);
-      document.getElementById("status").textContent = "";
-      saveState();
-      render();
-    });
-
-    document.getElementById("buyIdle").addEventListener("click", () => {
-      if (state.coins < state.idleCost) {
-        document.getElementById("status").textContent = "Not enough coins.";
-        return;
-      }
-      state.coins -= state.idleCost;
-      state.idleLevel += 1;
-      state.coinsPerSecond += 1;
-      state.idleCost = Math.ceil(state.idleCost * 1.75);
-      document.getElementById("status").textContent = "";
-      saveState();
-      render();
     });
 
     document.getElementById("resetButton").addEventListener("click", () => {
-      state = freshState();
-      document.getElementById("status").textContent = "";
-      saveState();
-      render();
+      coins = 0;
+      save();
+      draw();
     });
 
-    setInterval(() => {
-      if (state.coinsPerSecond > 0) {
-        state.coins += state.coinsPerSecond;
-        saveState();
-        render();
-      }
-    }, 1000);
-
-    render();
+    draw();
   </script>
 </body>
 </html>
