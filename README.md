@@ -1,2 +1,35 @@
 # Idle_Clicker
+OHJELMISTOPROJEKTIN SUUNNITELMA
+Projektin nimi:  Idle clicker
+Päivämäärä: 4.12.26
+Versionumero: 0.0.0
+Laatija(t): Kasper, Lenni, Mico
+Lue Editissä jos haluat saada selvää.
+
+1.	Yhteenveto ja Esittely
 Idle fantasia ”Cookie clicker” tyylinen sivusto peli, jossa käyttäjä saa rahaa painamalla esinettä. Käyttäjä voi ostaa rahallaan päivityksiä, joitten avulla hän voi saada enemmän rahaa. 
+
+
+1.1.	Projektin kuvaus
+Idle ”Cookie clicker” tyylinen sivusto peli, jossa käyttäjä saa rahaa painamalla esinettä. Käyttäjä voi ostaa rahallaan päivityksiä, päivityksiin kuuluu:
+
+•	AutoClicker (jokainen päivitys lisää toisen painajan), 
+
+•	MoreClickValue (lisää painamisesta saatua rahaa +5 +5 %),
+
+•	CritValue (kriitiset panallukset asettaa 2x kertoimen saatuun rahaan. Päivitys lisää niitten mahdollisuutta 2,5%)
+
+
+•	jotain lisää olen avoin ideoille.
+
+Sivusto voi sisältää Pistetaulukon joka näyttää maailman ja oman maan korkeimmat pisteet.
+
+1.2. Projektin tavoitteet
+Projekti on toimiva 18.12 mennessä.
+1.3. Sidosryhmät
+•	Koulu, opettaja ja tiimi
+
+1.4.Vaatimukset.
+•	Sivusto toimii virheetömästi.
+•	Projekti kuvaus on täytetty.
+
