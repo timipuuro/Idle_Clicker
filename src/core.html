@@ -65,6 +65,32 @@
       outline: 3px solid #ffd36a;
       outline-offset: 3px;
     }
+
+    #autoClicker, #multiplier, #CritValue, #WeakPoints {
+      min-height: 44px;
+      margin-top: 16px;
+      padding: 10px 18px;
+      border: 0;
+      border-radius: 10px;
+      background: #681b42;
+      color: #fff;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    #menuButton {
+      min-height: 44px;
+      margin-top: 16px;
+      padding: 10px 18px;
+      border: 0;
+      border-radius: 10px;
+      background: #681b42;
+      color: #fff;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
@@ -80,9 +106,15 @@
         tabindex="0"
         
       ></canvas>
+      <button id="menuButton" type="button">Kauppa</button>
+      <section id="Popup" hidden>
+        
       <button id="autoClicker" type="button">Auto-clicker: 10</button>
       <button id="multiplier" type="button">Multiplier: 10</button>
+      <button id="CritValue" type="button">Crit Value: 10</button>
+      <button id="WeakPoints" type="button">Weak Points: 10</button>
       <button id="resetButton" type="button">Nollaa peli</button>
+    </section>
     </section>
   </main>
   <script src="script.js"></script>

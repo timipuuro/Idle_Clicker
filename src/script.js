@@ -7,8 +7,31 @@ let autoClickerCost = 10;
 let autoClickerCount = 0;
 let multiplierCost = 10;
 let multiplier = 5;
+let critValue = 10;
+let weakPoints = 10;
 let hoveringSymbol = false;
 let autoClickTimer = null;
+
+const popup = document.getElementById("Popup");
+
+document.getElementById("menuButton").addEventListener("click", () => {
+  popup.hidden = !popup.hidden;
+});
+
+
+    var input = document.getElementById("Popup");
+
+
+input.addEventListener("keypress", function(event) {
+
+  if (event.key === "Enter") {
+   
+    event.preventDefault();
+    
+    document.getElementById("myBtn").click();
+  }
+});
+
 
 function loadGameState() {
   try {
