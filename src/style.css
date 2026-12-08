@@ -1,0 +1,61 @@
+  :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      overflow: hidden;
+      font-family: "Segoe UI", sans-serif;
+      color: #fff;
+      background: linear-gradient(135deg, #05011b, #13000e, #070313);
+    }
+    main {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+    .game {
+      width: min(760px, 100%);
+      text-align: center;
+    }
+    h1 {
+      margin: 0 0 16px;
+      text-shadow: 2px 2px 5px #7e5c56;
+    }
+    #status {
+      min-height: 44px;
+      margin: 0 0 16px;
+      font-size: 36px;
+      text-shadow: 2px 2px 5px #4f3222;
+    }
+    canvas {
+      width: 100%;
+      height: min(520px, 65vh);
+      display: block;
+      border: 1px solid rgba(255,255,255,.14);
+  
+      background: #1f0153;
+      cursor: pointer;
+      image-rendering: pixelated;
+
+    }
+    canvas:focus-visible {
+      outline: 3px solid #ffd36a;
+      outline-offset: 4px;
+    }
+    #resetButton {
+      min-height: 44px;
+      margin-top: 16px;
+      padding: 10px 18px;
+      border: 0;
+     
+      background: #681b42;
+      color: #fff;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    #resetButton:focus-visible {
+      outline: 3px solid #ffd36a;
+      outline-offset: 3px;
+    }
