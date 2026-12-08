@@ -1,335 +1,180 @@
-<<<<<<< HEAD
-import http from 'node:http';
-import fsp from 'node:fs/promises';
-import path from 'node:path';
-import os from 'node:os';
-import { fileURLToPath } from 'node:url';
-import { CanvasError, createCanvas, joinSession } from '@github/copilot-sdk/extension';
-import declaration from './extension.json' with { type: 'json' };
+const STORAGE_KEY = "idleFantasiaSave";
+const canvas = document.getElementById("gameCanvas");
+const context = canvas.getContext("2d");
 
-const extensionDir = path.dirname(fileURLToPath(import.meta.url));
-const gameHtml = await fsp.readFile(path.join(extensionDir, 'game.html'), 'utf8');
-const canvasId = 'idle-clicker-canvas';
-const copilotHome = process.env.COPILOT_HOME
-  ? process.env.COPILOT_HOME
-  : path.join(os.homedir(), '.copilot');
-const dataDir = path.join(copilotHome, 'extension-data', canvasId);
-const stateFile = path.join(dataDir, 'state.json');
-const servers = new Map();
-const states = new Map();
+let coins = 0;
+let autoClickerCost = 10;
+let autoClickerCount = 0;
+let multiplierCost = 10;
+let multiplier = 5;
+let hoveringSymbol = false;
+let autoClickTimer = null;
 
-function freshState() {
+function loadGameState() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (!saved) return;
+
+    if (!saved.startsWith("{")) {
+      const legacyCoins = Number.parseInt(saved, 10);
+      if (Number.isFinite(legacyCoins) && legacyCoins >= 0) coins = legacyCoins;
+      return;
+    }
+
+    const state = JSON.parse(saved);
+    const savedCoins = Number(state.coins);
+    const savedAutoClickerCost = Number(state.autoClickerCost);
+    const savedAutoClickerCount = Number(state.autoClickerCount);
+    const savedMultiplierCost = Number(state.multiplierCost);
+    const savedMultiplier = Number(state.multiplier);
+
+    coins = Number.isFinite(savedCoins) && savedCoins >= 0 ? savedCoins : 0;
+    autoClickerCost = Number.isFinite(savedAutoClickerCost) && savedAutoClickerCost >= 10
+      ? savedAutoClickerCost : 10;
+    autoClickerCount = Number.isFinite(savedAutoClickerCount) && savedAutoClickerCount >= 0
+      ? savedAutoClickerCount : 0;
+    multiplierCost = Number.isFinite(savedMultiplierCost) && savedMultiplierCost >= 10
+      ? savedMultiplierCost : 10;
+    multiplier = Number.isFinite(savedMultiplier) && savedMultiplier >= 1
+      ? savedMultiplier : 1;
+  } catch (error) {
+    console.error("Could not load the saved game.", error);
+  }
+}
+
+function saveGameState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({
+    coins,
+    autoClickerCost,
+    autoClickerCount,
+    multiplierCost,
+    multiplier
+  }));
+}
+
+function draw() {
+  document.getElementById("coinCount").textContent = String(coins);
+  document.getElementById("autoClicker").textContent =
+    `Auto-clicker: ${autoClickerCost} (${autoClickerCount})`;
+  document.getElementById("multiplier").textContent =
+    `Multiplier: ${multiplierCost} (x${multiplier})`;
+
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  const gradient = context.createRadialGradient(450, 260, 40, 450, 260, 300);
+  gradient.addColorStop(0, "#7657d6");
+  gradient.addColorStop(1, "#16082f");
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, canvas.width, canvas.height);
+
+  context.beginPath();
+  context.arc(450, 260, 116, 0, Math.PI * 2);
+  context.fillStyle = "#f3b82d";
+  context.shadowColor = "rgba(255, 211, 106, .8)";
+  context.shadowBlur = 28;
+  context.fill();
+  context.shadowBlur = 0;
+
+  context.beginPath();
+  context.arc(450, 260, 76, 0, Math.PI * 2);
+  context.fillStyle = "#fff0a6";
+  context.fill();
+
+  context.fillStyle = "#5a3917";
+  context.font = "700 48px Segoe UI";
+  context.textAlign = "center";
+  context.textBaseline = "middle";
+  context.fillText("+", 450, 260);
+}
+
+function earnCoins(amount = multiplier) {
+  coins += amount;
+  saveGameState();
+  draw();
+}
+
+function canvasPoint(event) {
+  const rect = canvas.getBoundingClientRect();
   return {
-    coins: 0,
-    clickLevel: 0,
-    coinsPerClick: 1,
-    clickCost: 10,
-    autoLevel: 0,
-    coinsPerSecond: 0,
-    autoCost: 25,
+    x: (event.clientX - rect.left) * canvas.width / rect.width,
+    y: (event.clientY - rect.top) * canvas.height / rect.height
   };
 }
 
-function validState(state) {
-  return state && typeof state === 'object'
-    && Number.isFinite(state.coins) && state.coins >= 0
-    && Number.isInteger(state.clickLevel) && state.clickLevel >= 0
-    && Number.isFinite(state.coinsPerClick) && state.coinsPerClick >= 1
-    && Number.isFinite(state.clickCost) && state.clickCost >= 10
-    && Number.isInteger(state.autoLevel) && state.autoLevel >= 0
-    && Number.isFinite(state.coinsPerSecond) && state.coinsPerSecond >= 0
-    && Number.isFinite(state.autoCost) && state.autoCost >= 25;
+function isOverSymbol(event) {
+  const point = canvasPoint(event);
+  return Math.hypot(point.x - 450, point.y - 260) <= 116;
 }
 
-async function loadState() {
-  await fsp.mkdir(dataDir, { recursive: true });
-  try {
-    await fsp.access(stateFile);
-  } catch {
-    return new Map();
-  }
+function startAutoClicker() {
+  if (autoClickTimer !== null) return;
 
-  let stored;
-  try {
-    stored = JSON.parse(await fsp.readFile(stateFile, 'utf8'));
-  } catch {
-    throw new CanvasError('corrupt_storage', 'The saved game state is corrupt.');
-  }
-
-  if (!stored.records || typeof stored.records !== 'object') {
-    throw new CanvasError('invalid_storage', 'The saved game state is unrecognized.');
-  }
-
-  const supportedFormat =
-    (stored.format === 'idle-fantasia-state' && stored.version === 1)
-    || (stored.format === 'idle-clicker-state' && stored.version === 1);
-  if (!supportedFormat) {
-    throw new CanvasError('invalid_storage', 'The saved game state is unrecognized.');
-  }
-
-  const records = new Map();
-  for (const [instanceId, state] of Object.entries(stored.records)) {
-    const migrated = stored.format === 'idle-clicker-state'
-      ? {
-          coins: state.coins,
-          clickLevel: state.clickLevel,
-          coinsPerClick: state.coinsPerClick,
-          clickCost: state.clickCost,
-          autoLevel: state.idleLevel,
-          coinsPerSecond: state.coinsPerSecond,
-          autoCost: state.idleCost,
-        }
-      : state;
-    if (!validState(migrated)) {
-      throw new CanvasError('corrupt_storage', 'The saved game state is corrupt.');
+  autoClickTimer = window.setInterval(() => {
+    if (hoveringSymbol && autoClickerCount > 0) {
+      earnCoins(autoClickerCount * multiplier);
     }
-    records.set(instanceId, migrated);
+  }, 100);
+}
+
+function stopAutoClicker() {
+  if (autoClickTimer !== null) {
+    window.clearInterval(autoClickTimer);
+    autoClickTimer = null;
   }
-  return records;
 }
 
-async function saveStates() {
-  await fsp.mkdir(dataDir, { recursive: true });
-  const document = {
-    format: 'idle-fantasia-state',
-    version: 1,
-    records: Object.fromEntries(states),
-  };
-  const temporary = path.join(
-    dataDir,
-    `.state-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}.tmp`
-  );
-  await fsp.writeFile(temporary, JSON.stringify(document), 'utf8');
-  await fsp.rename(temporary, stateFile);
-}
-
-function getState(instanceId) {
-  if (!states.has(instanceId)) states.set(instanceId, freshState());
-  return states.get(instanceId);
-}
-
-function sendJson(response, status, value) {
-  response.writeHead(status, {
-    'Content-Type': 'application/json',
-    'Cache-Control': 'no-store',
-  });
-  response.end(JSON.stringify(value));
-}
-
-function startServer(instanceId) {
-  if (servers.has(instanceId)) return servers.get(instanceId);
-
-  const server = http.createServer(async (request, response) => {
-    try {
-      const url = new URL(request.url, 'http://127.0.0.1');
-      if (request.method === 'GET' && url.pathname === '/') {
-        response.writeHead(200, {
-          'Content-Type': 'text/html; charset=utf-8',
-          'Cache-Control': 'no-store',
-        });
-        response.end(gameHtml);
-        return;
-      }
-      if (request.method === 'GET' && url.pathname === '/state') {
-        sendJson(response, 200, getState(instanceId));
-        return;
-      }
-      if (request.method !== 'POST') {
-        sendJson(response, 404, { error: 'Not found' });
-        return;
-      }
-
-      const state = getState(instanceId);
-      if (url.pathname === '/click') {
-        state.coins += state.coinsPerClick;
-      } else if (url.pathname === '/buy-click') {
-        if (state.coins < state.clickCost) {
-          sendJson(response, 400, { error: 'Not enough coins.' });
-          return;
-        }
-        state.coins -= state.clickCost;
-        state.clickLevel += 1;
-        state.coinsPerClick += 1;
-        state.clickCost = Math.ceil(state.clickCost * 1.65);
-      } else if (url.pathname === '/buy-auto') {
-        if (state.coins < state.autoCost) {
-          sendJson(response, 400, { error: 'Not enough coins.' });
-          return;
-        }
-        state.coins -= state.autoCost;
-        state.autoLevel += 1;
-        state.coinsPerSecond += 1;
-        state.autoCost = Math.ceil(state.autoCost * 1.75);
-      } else if (url.pathname === '/reset') {
-        states.set(instanceId, freshState());
-      } else {
-        sendJson(response, 404, { error: 'Not found' });
-        return;
-      }
-
-      await saveStates();
-      sendJson(response, 200, getState(instanceId));
-    } catch {
-      sendJson(response, 500, { error: 'Could not save the game state.' });
-    }
-  });
-
-  server.listen(0, '127.0.0.1');
-  servers.set(instanceId, server);
-  return server;
-}
-
-async function open({ instanceId }) {
-  const server = startServer(instanceId);
-  if (!server.listening) {
-    await new Promise((resolve, reject) => {
-      server.once('listening', resolve);
-      server.once('error', reject);
-    });
-  }
-  return `http://127.0.0.1:${server.address().port}/`;
-}
-
-async function actionClick(instanceId) {
-  const state = getState(instanceId);
-  state.coins += state.coinsPerClick;
-  await saveStates();
-  return { coins: state.coins, coinsPerClick: state.coinsPerClick };
-}
-
-async function buyClick(instanceId) {
-  const state = getState(instanceId);
-  if (state.coins < state.clickCost) {
-    throw new CanvasError('insufficient_coins', 'Not enough coins.');
-  }
-  state.coins -= state.clickCost;
-  state.clickLevel += 1;
-  state.coinsPerClick += 1;
-  state.clickCost = Math.ceil(state.clickCost * 1.65);
-  await saveStates();
-  return state;
-}
-
-async function buyAuto(instanceId) {
-  const state = getState(instanceId);
-  if (state.coins < state.autoCost) {
-    throw new CanvasError('insufficient_coins', 'Not enough coins.');
-  }
-  state.coins -= state.autoCost;
-  state.autoLevel += 1;
-  state.coinsPerSecond += 1;
-  state.autoCost = Math.ceil(state.autoCost * 1.75);
-  await saveStates();
-  return state;
-}
-
-async function resetGame(instanceId) {
-  states.set(instanceId, freshState());
-  await saveStates();
-  return getState(instanceId);
-}
-
-for (const [instanceId, state] of await loadState()) {
-  states.set(instanceId, state);
-}
-
-setInterval(() => {
-  for (const state of states.values()) {
-    if (state.coinsPerSecond > 0) state.coins += state.coinsPerSecond;
-  }
-  if (states.size > 0) saveStates().catch(() => {});
-}, 1000);
-
-const actionHandlers = {
-  click: async ({ instanceId }) => actionClick(instanceId),
-  buy_click_upgrade: async ({ instanceId }) => buyClick(instanceId),
-  buy_auto_upgrade: async ({ instanceId }) => buyAuto(instanceId),
-  reset_game: async ({ instanceId }) => resetGame(instanceId),
-};
-
-await joinSession({
-  canvases: declaration.canvases.map(canvas => createCanvas({
-    ...canvas,
-    actions: canvas.actions?.map(action => ({
-      ...action,
-      handler: actionHandlers[action.name],
-    })),
-    open,
-    onClose: async ({ instanceId }) => {
-      const server = servers.get(instanceId);
-      if (server) {
-        await new Promise(resolve => server.close(resolve));
-        servers.delete(instanceId);
-      }
-    },
-  })),
+canvas.addEventListener("pointermove", (event) => {
+  hoveringSymbol = isOverSymbol(event);
+  if (hoveringSymbol && autoClickerCount > 0) startAutoClicker();
 });
-=======
- const STORAGE_KEY = "idleFantasiaSave";
-    const canvas = document.getElementById("gameCanvas");
-    const context = canvas.getContext("2d");
-    let coins = 0;
-    let CoinsPerclick = 1;
 
-    try {
-      const saved = Number.parseInt(localStorage.getItem(STORAGE_KEY), 10);
-      if (Number.isFinite(saved) && saved >= 0) coins = saved;
-    } catch (error) {
-      console.error("Could not load the saved game.", error);
-    }
+canvas.addEventListener("pointerleave", () => {
+  hoveringSymbol = false;
+  stopAutoClicker();
+});
 
-    function save() {
-      localStorage.setItem(STORAGE_KEY, String(coins));
-    }
+canvas.addEventListener("click", (event) => {
+  if (isOverSymbol(event)) earnCoins();
+});
 
-    function draw() {
-      document.getElementById("coinCount").textContent = String(coins);
+canvas.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" || event.key === " ") {
+    event.preventDefault();
+    earnCoins();
+  }
+});
 
-      context.clearRect(0, 0, canvas.width, canvas.height);
-      const gradient = context.createRadialGradient(450, 260, 40, 450, 260, 300);
-      gradient.addColorStop(0, "#7657d6");
-      gradient.addColorStop(1, "#16082f");
-      context.fillStyle = gradient;
-      context.fillRect(0, 0, canvas.width, canvas.height);
+document.getElementById("autoClicker").addEventListener("click", () => {
+  if (coins < autoClickerCost) return;
 
-      context.beginPath();
-      context.arc(450, 260, 116, 0, Math.PI * 2);
-      context.fillStyle = "#f3b82d";
-      context.shadowColor = "rgba(255, 211, 106, .8)";
-      context.shadowBlur = 28;
-      context.fill();
-      context.shadowBlur = 0;
+  coins -= autoClickerCost;
+  autoClickerCount++;
+  autoClickerCost *= 2;
+  saveGameState();
+  draw();
+  if (hoveringSymbol) startAutoClicker();
+});
 
-   
+document.getElementById("multiplier").addEventListener("click", () => {
+  if (coins < multiplierCost) return;
 
-  
-    }
+  coins -= multiplierCost;
+  multiplier++;
+  multiplierCost *= 2;
+  saveGameState();
+  draw();
+});
 
-    function earnCoin() {
-      coins += CoinsPerclick;
-      save();
-      draw();
-    }
+document.getElementById("resetButton").addEventListener("click", () => {
+  stopAutoClicker();
+  coins = 0;
+  autoClickerCost = 10;
+  autoClickerCount = 0;
+  multiplierCost = 10;
+  multiplier = 1;
+  hoveringSymbol = false;
+  saveGameState();
+  draw();
+});
 
-    canvas.addEventListener("click", (event) => {
-      const rect = canvas.getBoundingClientRect();
-      const x = (event.clientX - rect.left) * canvas.width / rect.width;
-      const y = (event.clientY - rect.top) * canvas.height / rect.height;
-      if (Math.hypot(x - 450, y - 260) <= 116) earnCoin();
-    });
-
-    canvas.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        earnCoin();
-      }
-    });
-
-    document.getElementById("resetButton").addEventListener("click", () => {
-      coins = 0;
-      save();
-      draw();
-    });
-
-    draw();
->>>>>>> af7dfc7260e8791f166a5f5be3b51c7fab5803c8
+loadGameState();
+draw();
