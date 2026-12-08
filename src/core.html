@@ -1,10 +1,97 @@
+
 <!doctype html>
 <html lang="fi">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Idle Fantasia</title>
-  <link rel="stylesheet" href="style.css">
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      overflow: hidden;
+      font-family: "Segoe UI", sans-serif;
+      color: #fff;
+      background: linear-gradient(135deg, #240e63, #480838, #0a031d);
+    }
+    main {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+    .game {
+      width: min(760px, 100%);
+      text-align: center;
+    }
+    h1 {
+      margin: 0 0 16px;
+      text-shadow: 2px 2px 5px #7e5c56;
+    }
+    #status {
+      min-height: 44px;
+      margin: 0 0 16px;
+      font-size: 36px;
+      text-shadow: 2px 2px 5px #4f3222;
+    }
+    canvas {
+      width: 100%;
+      height: min(520px, 65vh);
+      display: block;
+      border: 1px solid rgba(255,255,255,.14);
+      border-radius: 16px;
+      background: #16082f;
+      cursor: pointer;
+    }
+    canvas:focus-visible {
+      outline: 3px solid #ffd36a;
+      outline-offset: 4px;
+    }
+    #resetButton {
+      min-height: 44px;
+      margin-top: 16px;
+      padding: 10px 18px;
+      border: 0;
+      border-radius: 10px;
+      background: #681b42;
+      color: #fff;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    #resetButton:focus-visible {
+      outline: 3px solid #ffd36a;
+      outline-offset: 3px;
+    }
+
+    #autoClicker, #multiplier, #CritValue, #WeakPoints {
+      min-height: 44px;
+      margin-top: 16px;
+      padding: 10px 18px;
+      border: 0;
+      border-radius: 10px;
+      background: #681b42;
+      color: #fff;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    #menuButton {
+      min-height: 44px;
+      margin-top: 16px;
+      padding: 10px 18px;
+      border: 0;
+      border-radius: 10px;
+      background: #681b42;
+      color: #fff;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+  </style>
 </head>
 <body>
   <main>
@@ -14,14 +101,23 @@
       <canvas
       type="button"
         id="gameCanvas"
-        width="1200"
-        height="800"
+        width="900"
+        height="520"
         tabindex="0"
         
       ></canvas>
+      <button id="menuButton" type="button">Kauppa</button>
+      <section id="Popup" hidden>
+        
+      <button id="autoClicker" type="button">Auto-clicker: 10</button>
+      <button id="multiplier" type="button">Multiplier: 10</button>
+      <button id="CritValue" type="button">Crit Value: 10</button>
+      <button id="WeakPoints" type="button">Weak Points: 10</button>
       <button id="resetButton" type="button">Nollaa peli</button>
+    </section>
     </section>
   </main>
   <script src="script.js"></script>
 </body>
 </html>
+
