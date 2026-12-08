@@ -12,24 +12,13 @@ let weakPoints = 10;
 let hoveringSymbol = false;
 let autoClickTimer = null;
 
+
 const popup = document.getElementById("Popup");
+const speedInput = document.getElementById("speed");
+const clickTypeSelect = document.getElementById("clicktype");
 
 document.getElementById("menuButton").addEventListener("click", () => {
   popup.hidden = !popup.hidden;
-});
-
-
-    var input = document.getElementById("Popup");
-
-
-input.addEventListener("keypress", function(event) {
-
-  if (event.key === "Enter") {
-   
-    event.preventDefault();
-    
-    document.getElementById("myBtn").click();
-  }
 });
 
 
@@ -133,9 +122,16 @@ function startAutoClicker() {
 
   autoClickTimer = window.setInterval(() => {
     if (hoveringSymbol && autoClickerCount > 0) {
-      earnCoins(autoClickerCount * multiplier);
+      const clicks = clickTypeSelect.value === "double" ? 2 : 1;
+      earnCoins(autoClickerCount * multiplier * clicks);
     }
-  }, 100);
+  }, 1000 / getAutoClickSpeed());
+}
+
+function getAutoClickSpeed() {
+  const requestedSpeed = Number(speedInput.value);
+  if (!Number.isFinite(requestedSpeed)) return 10;
+  return Math.max(1, Math.min(100, requestedSpeed));
 }
 
 function stopAutoClicker() {
@@ -145,6 +141,16 @@ function stopAutoClicker() {
   }
 }
 
+
+
+
+function restartAutoClicker() {
+  if (autoClickTimer === null) return;
+  stopAutoClicker();
+  startAutoClicker();
+}
+
+speedInput.addEventListener("change", restartAutoClicker);
 canvas.addEventListener("pointermove", (event) => {
   hoveringSymbol = isOverSymbol(event);
   if (hoveringSymbol && autoClickerCount > 0) startAutoClicker();

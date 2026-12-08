@@ -108,7 +108,17 @@
       ></canvas>
       <button id="menuButton" type="button">Kauppa</button>
       <section id="Popup" hidden>
-        
+
+        <label for="speed">Klikkausnopeus (klikkausta sekunnissa)</label>
+        <input type="number" id="speed" name="speed" min="1" max="100" value="10">
+
+        <label for="clicktype">click type</label>
+        <select id="clicktype" name="clicktype">
+          <option value="single">single click</option>
+          <option value="double">double click</option>
+          
+        </select>
+
       <button id="autoClicker" type="button">Auto-clicker: 10</button>
       <button id="multiplier" type="button">Multiplier: 10</button>
       <button id="CritValue" type="button">Crit Value: 10</button>
