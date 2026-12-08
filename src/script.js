@@ -15,12 +15,22 @@
       console.error("Could not load the saved game.", error);
     }
 
-    function save() {
-      localStorage.setItem(STORAGE_KEY, String(coins));
-    }
+let coins = 0;
+let autoClickerCost = 10;
+let autoClickerCount = 0;
+let multiplierCost = 10;
+let multiplier = 5;
+let critValue = 10;
+let weakPoints = 10;
+let hoveringSymbol = false;
+let autoClickTimer = null;
 
-    function draw() {
-      document.getElementById("coinCount").textContent = String(coins);
+const popup = document.getElementById("Popup");
+
+document.getElementById("menuButton").addEventListener("click", () => {
+  popup.hidden = !popup.hidden;
+});
+
 
       context.clearRect(0, 0, canvas.width, canvas.height);
       const gradient = context.createRadialGradient(coinCenterX, coinCenterY, 40, coinCenterX, coinCenterY, 300);
@@ -58,6 +68,69 @@
       draw();
       showCoinPopup(CoinsPerClick, x, y);
     }
+  }, 100);
+}
+
+function stopAutoClicker() {
+  if (autoClickTimer !== null) {
+    window.clearInterval(autoClickTimer);
+    autoClickTimer = null;
+  }
+}
+
+canvas.addEventListener("pointermove", (event) => {
+  hoveringSymbol = isOverSymbol(event);
+  if (hoveringSymbol && autoClickerCount > 0) startAutoClicker();
+});
+
+canvas.addEventListener("pointerleave", () => {
+  hoveringSymbol = false;
+  stopAutoClicker();
+});
+
+canvas.addEventListener("click", (event) => {
+  if (isOverSymbol(event)) earnCoins();
+});
+
+canvas.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" || event.key === " ") {
+    event.preventDefault();
+    earnCoins();
+  }
+});
+
+document.getElementById("autoClicker").addEventListener("click", () => {
+  if (coins < autoClickerCost) return;
+
+  coins -= autoClickerCost;
+  autoClickerCount++;
+  autoClickerCost *= 2;
+  saveGameState();
+  draw();
+  if (hoveringSymbol) startAutoClicker();
+});
+
+document.getElementById("multiplier").addEventListener("click", () => {
+  if (coins < multiplierCost) return;
+
+  coins -= multiplierCost;
+  multiplier++;
+  multiplierCost *= 2;
+  saveGameState();
+  draw();
+});
+
+document.getElementById("resetButton").addEventListener("click", () => {
+  stopAutoClicker();
+  coins = 0;
+  autoClickerCost = 10;
+  autoClickerCount = 0;
+  multiplierCost = 10;
+  multiplier = 1;
+  hoveringSymbol = false;
+  saveGameState();
+  draw();
+});
 
     canvas.addEventListener("click", (event) => {
       const rect = canvas.getBoundingClientRect();
