@@ -1,159 +1,161 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="fi">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="An idle clicker game where you earn coins and unlock upgrades">
-    <title>Idle Clicker Game</title>
-    <link rel="stylesheet" href="style.css">
-    
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Idle Fantasia</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      overflow: hidden;
+      font-family: "Segoe UI", sans-serif;
+      color: #fff;
+      background: linear-gradient(135deg, #240e63, #480838, #0a031d);
+    }
+    main {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+    .game {
+      width: min(760px, 100%);
+      text-align: center;
+    }
+    h1 {
+      margin: 0 0 16px;
+      text-shadow: 2px 2px 5px #7e5c56;
+    }
+    #status {
+      min-height: 44px;
+      margin: 0 0 16px;
+      font-size: 36px;
+      text-shadow: 2px 2px 5px #4f3222;
+    }
+    canvas {
+      width: 100%;
+      height: min(520px, 65vh);
+      display: block;
+      border: 1px solid rgba(255,255,255,.14);
+      border-radius: 16px;
+      background: #16082f;
+      cursor: pointer;
+    }
+    canvas:focus-visible {
+      outline: 3px solid #ffd36a;
+      outline-offset: 4px;
+    }
+    #resetButton {
+      min-height: 44px;
+      margin-top: 16px;
+      padding: 10px 18px;
+      border: 0;
+      border-radius: 10px;
+      background: #681b42;
+      color: #fff;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    #resetButton:focus-visible {
+      outline: 3px solid #ffd36a;
+      outline-offset: 3px;
+    }
+  </style>
 </head>
 <body>
-    <main class="container">
-        <h1>Idle Clicker Game</h1>
-        <section class="game-stats">
-            <p aria-live="polite">Coins: <span id="coinCount">0</span></p>
-            
-            <button id="clickButton" class="primary-button" aria-label="Click to earn coins">Click Me!</button>
-        </section>
+  <main>
+    <section class="game" aria-labelledby="gameTitle">
+      <h1 id="gameTitle">Idle Fantasia</h1>
+      <p id="status" role="status" aria-live="polite">Raha: <strong id="coinCount">0</strong></p>
+      <canvas
+      type="button"
+        id="gameCanvas"
+        width="900"
+        height="520"
+        tabindex="0"
         
-        
-    </main>
-    
+      ></canvas>
+      <button id="resetButton" type="button">Nollaa peli</button>
+    </section>
+  </main>
+  <script>
+    const STORAGE_KEY = "idleFantasiaSave";
+    const canvas = document.getElementById("gameCanvas");
+    const context = canvas.getContext("2d");
+    let coins = 0;
 
-    <script type="module" src="script.js"></script>
+    try {
+      const saved = Number.parseInt(localStorage.getItem(STORAGE_KEY), 10);
+      if (Number.isFinite(saved) && saved >= 0) coins = saved;
+    } catch (error) {
+      console.error("Could not load the saved game.", error);
+    }
 
+    function save() {
+      localStorage.setItem(STORAGE_KEY, String(coins));
+    }
 
-    <style>
+    function draw() {
+      document.getElementById("coinCount").textContent = String(coins);
 
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      const gradient = context.createRadialGradient(450, 260, 40, 450, 260, 300);
+      gradient.addColorStop(0, "#7657d6");
+      gradient.addColorStop(1, "#16082f");
+      context.fillStyle = gradient;
+      context.fillRect(0, 0, canvas.width, canvas.height);
 
-body {
-  margin: 0;
-  font-family: 'Sofia','AbeeZee';
-  background-image: linear-gradient(to right,#240e63,#480838,#580838,#480838,#0a031d);
-  overflow: hidden;
-}
-span {
-  font-family: 'Sofia';
-  font-size: 36px;
-  text-shadow: 2px 2px 5px #4f3222;
-  text-align: center;
-  color: #fff;
-}
-h1, h2, p {
-  
-  text-align: center;
-  color: white;
-  text-shadow: 2px 2px 5px #7e5c56;
-}
-#clickButton {
-  display: inline-block;
-  padding: 15px 25px;
-  font-size: 24px;
-  cursor: pointer;
-  text-align: center;  
-  text-decoration: none;
-  outline: none;
-  color: #fff;
-  background-color: #2c098b;
-  border: none;
-  border-radius: 15px;
-  
-  position: absolute;
-  top: 25%;
-  width: 25%;
-  left: 37%;
-  font-family: 'Sofia';
-  text-shadow: 2px 2px 5px #4f3222;
-  white-space: pre-line;
-}
+      context.beginPath();
+      context.arc(450, 260, 116, 0, Math.PI * 2);
+      context.fillStyle = "#f3b82d";
+      context.shadowColor = "rgba(255, 211, 106, .8)";
+      context.shadowBlur = 28;
+      context.fill();
+      context.shadowBlur = 0;
 
-#coinCount {
-  font-family: 'Sofia';
-  font-size: 36px;
-  text-shadow: 2px 2px 5px #4f3222;
-  text-align: center;
-  color: #fff;
-  position: absolute;
-  top: 15%;
-  width: 25%;
-  left: 37%;
-}
-#countButton:hover {background-color:  	#000036}
-#countButton:active {
-  background-color: #0c0cd8;
-  box-shadow: 0 5px #240342;
-  transform: translateY(4px);
-}
-#displayCount {
-  font-family: 'Sofia';
-  font-size: 36px;
-  text-shadow: 2px 2px 5px #4f3222;
-  text-align: center;
-  color: #fff;
-  position: absolute;
-  top: 45%;
-  width: 25%;
-  left: 37%;
-}
-#resetButton {
-  display: inline-block;
-  padding: 15px 25px;
-  font-size: 24px;
-  cursor: pointer;
-  text-align: center;
-  text-decoration: none;
-  outline: none;
-  color: #fff;
-  background-color: #4217b9;
-  border: none;
-  border-radius: 15px;
-  box-shadow: 0 9px #353e45;
-  position: absolute;
-  top: 75%;
-  width: 25%;
-  left: 37%;
-  font-family: 'Sofia';
-  text-shadow: 2px 2px 5px #4f3222;
-  white-space: pre-line;
-}
-#resetButton:hover {background-color:  	#000036}
-#resetButton:active {
-  background-color: #000036;
-  box-shadow: 0 5px #212121;
-  transform: translateY(4px);
-}
-.btn-group {
-  position: absolute; 
-  left: 25px;
-  width: 25%;
-}
+      context.beginPath();
+      context.arc(450, 260, 76, 0, Math.PI * 2);
+      context.fillStyle = "#fff0a6";
+      context.fill();
 
-.btn-group button {
-  background-color: #580838;
-  border: 1px #5a2a63;
-  color: white;
-  font-family: 'AbeeZee';
-  font-size: 13px;
-  padding: 10px 24px;
-  cursor: pointer;
-  width: 100%;
-  display: block;
-  margin: 5px;
-  position: relative;
-}
-.btn-group button:not(:last-child) {
-  border-bottom: none;
-}
-.btn-group button:hover {
-  background-color:  #480838;
-}
-.btn-group h2 {
-  color: white;
-  text-shadow: #5a2a63;  
-  position: relative;  
-  text-align: center;
-}
-    </style>
+      context.fillStyle = "#5a3917";
+      context.font = "700 48px Segoe UI";
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.fillText("+", 450, 260);
+    }
+
+    function earnCoin() {
+      coins += 1;
+      save();
+      draw();
+    }
+
+    canvas.addEventListener("click", (event) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = (event.clientX - rect.left) * canvas.width / rect.width;
+      const y = (event.clientY - rect.top) * canvas.height / rect.height;
+      if (Math.hypot(x - 450, y - 260) <= 116) earnCoin();
+    });
+
+    canvas.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        earnCoin();
+      }
+    });
+
+    document.getElementById("resetButton").addEventListener("click", () => {
+      coins = 0;
+      save();
+      draw();
+    });
+
+    draw();
+  </script>
 </body>
 </html>
