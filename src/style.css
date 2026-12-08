@@ -5,7 +5,8 @@
     body {
       margin: 0;
       min-height: 100vh;
-      overflow: hidden;
+      overflow-x: hidden;
+      overflow-y: auto;
       font-family: "Press Start 2P", monospace;
       color: #fff;
       background: linear-gradient(135deg, #05011b, #13000e, #070313);
@@ -17,7 +18,7 @@
       padding: 24px;
     }
     .game {
-      width: min(760px, 100%);
+      width: min(1200px, 100%);
       text-align: center;
     }
     h1 {
@@ -33,7 +34,8 @@
     }
     canvas {
       width: 100%;
-      height: min(600px, 65vh);
+      height: auto;
+      aspect-ratio: 900 / 520;
       display: block;
       border: 1px solid rgba(255,255,255,.14);
   
