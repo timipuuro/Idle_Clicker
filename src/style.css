@@ -23,14 +23,14 @@
     }
     h1 {
       margin: 0 0 16px;
-      
+
       font-family: "Press Start 2P", "Courier New", monospace;
     }
     #status {
       min-height: 44px;
       margin: 0 0 16px;
       font-size: 36px;
-  
+
     }
     canvas {
       width: 100%;
@@ -38,7 +38,7 @@
       aspect-ratio: 900 / 520;
       display: block;
       border: 1px solid rgba(255,255,255,.14);
-  
+
       background: #1f0153;
       cursor: pointer;
       image-rendering: pixelated;
@@ -85,6 +85,32 @@
       cursor: pointer;
     }
     #resetButton:focus-visible {
+      outline: 3px solid #ffd36a;
+      outline-offset: 3px;
+    }
+    #Popup {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+    }
+    #Popup[hidden] {
+      display: none;
+    }
+    #Popup button,
+    #menuButton {
+      min-height: 44px;
+      padding: 10px 18px;
+      border: 0;
+      border-radius: 10px;
+      background: #681b42;
+      color: #fff;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    #Popup button:focus-visible,
+    #menuButton:focus-visible {
       outline: 3px solid #ffd36a;
       outline-offset: 3px;
     }
