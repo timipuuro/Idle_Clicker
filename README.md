@@ -19,6 +19,8 @@ Idle ”Cookie clicker” tyylinen sivusto peli, jossa käyttäjä saa rahaa pai
 
 •	CritValue (kriitiset panallukset asettaa 2x kertoimen saatuun rahaan. Päivitys lisää niitten mahdollisuutta 2,5%)
 
+•	WeakPoints (5 sekunnin välein ilmestyy ceil(tasot / 2) pistettä: tasot 1–5 tuottavat 1, 1, 2, 2, 3 pistettä. Palkkio on 15 kolikkoa + 150 % normaalista klikkauspalkkiosta; jokainen WeakPoints-taso lisää siihen 10 kolikkoa ja 10 % peruspalkkiosta. MoreClickValue kasvattaa klikkauspalkkiota ja Crit voi tuplata koko palkinnon. Piste katoaa 3 sekunnin kuluttua.)
+
 
 •	jotain lisää olen avoin ideoille.
 
