@@ -112,7 +112,6 @@ h1 {
 .gameControls button {
   min-height: 48px;
   padding: 10px 12px;
-  border: 0;
   border-radius: 8px;
   background: #681b42;
   color: #fff;
