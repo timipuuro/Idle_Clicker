@@ -15,12 +15,11 @@ let moreClickValueCost = 45;
 let moreClickValuePurchases = 0;
 let critCount = 0;
 let critCost = 100;
-let weakPointsCost = 10;
-let weakPointsPurchases = 0;
+let weakPointsCost = 400;
+let weakPointsCount = 0;
+let hoveringSymbol = false;
 let autoClickTimer = null;
-let weakPointTimer = null;
-let weakPointTimeout = null;
-let weakPoint = null;
+let weakPointSpawnTimer = null;
 let pointerX = 0;
 let pointerY = 0;
 
@@ -31,13 +30,17 @@ const boughtUpgrades = {
   "weakPoints": 0
 };
 const upgradeSquareSize = 40;
+const weakPointRadius = 18;
+const weakPointLifetime = 3000;
+const weakPointSpawnInterval = 5000;
 const upgradeSquareColors = {
   "autoClicker": "#54d6ff",
   "moreClickValue": "#ff6bd6",
   "crit": "#ff4d4d",
-  "weakPoints": "#78e08f"
+  "weakPoints": "#82ff6b"
 };
 const upgradeSquares = [];
+const weakPoints = [];
 
 // Määritä kolikoiden symbolin sijainti ja säde
 const coinRadius = 116;
@@ -45,76 +48,19 @@ const coinCenterX = canvas.width - coinRadius - 28;
 const coinCenterY = canvas.height - coinRadius - 28;
 // Lataa tallennettu pelitila paikallisesta tallennustilasta
 try {
-  const savedValue = localStorage.getItem(STORAGE_KEY);
-  if (savedValue) {
-    const saved = JSON.parse(savedValue);
-    if (typeof saved === "number") {
-      if (Number.isFinite(saved) && saved >= 0) coins = saved;
-    } else if (saved && typeof saved === "object") {
-      if (Number.isFinite(saved.coins) && saved.coins >= 0) coins = saved.coins;
-      if (Number.isInteger(saved.autoClickerCount) && saved.autoClickerCount >= 0) {
-        autoClickerCount = saved.autoClickerCount;
-      }
-      if (Number.isInteger(saved.moreClickValuePurchases) && saved.moreClickValuePurchases >= 0) {
-        moreClickValuePurchases = saved.moreClickValuePurchases;
-      }
-      if (Number.isInteger(saved.critCount) && saved.critCount >= 0) critCount = saved.critCount;
-      if (Number.isInteger(saved.weakPointsPurchases) && saved.weakPointsPurchases >= 0) {
-        weakPointsPurchases = saved.weakPointsPurchases;
-      }
-      if (Number.isFinite(saved.autoClickerCost) && saved.autoClickerCost >= 10) {
-        autoClickerCost = saved.autoClickerCost;
-      }
-      if (Number.isFinite(saved.moreClickValueCost) && saved.moreClickValueCost >= 45) {
-        moreClickValueCost = saved.moreClickValueCost;
-      }
-      if (Number.isFinite(saved.critCost) && saved.critCost >= 100) critCost = saved.critCost;
-      if (Number.isFinite(saved.weakPointsCost) && saved.weakPointsCost >= 10) {
-        weakPointsCost = saved.weakPointsCost;
-      }
-    }
-  }
+  const saved = Number.parseFloat(localStorage.getItem(STORAGE_KEY));
+  if (Number.isFinite(saved) && saved >= 0) coins = saved;
 } catch (error) {
   console.error("Could not load the saved game.", error);
 }
-boughtUpgrades.autoClicker = 0;
-boughtUpgrades.moreClickValue = 0;
-boughtUpgrades.crit = 0;
-boughtUpgrades.weakPoints = 0;
-
-for (let i = 0; i < autoClickerCount; i++) {
-  UpgradeBuildings("autoClicker");
-}
-for (let i = 0; i < moreClickValuePurchases; i++) {
-  UpgradeBuildings("moreClickValue");
-}
-for (let i = 0; i < critCount; i++) {
-  UpgradeBuildings("crit");
-}
-for (let i = 0; i < weakPointsPurchases; i++) {
-  UpgradeBuildings("weakPoints");
-}
 // Tallenna kolikoiden määrä paikalliseen tallennustilaan
 function saveGameState() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify({
-    coins,
-    autoClickerCount,
-    autoClickerCost,
-    moreClickValuePurchases,
-    moreClickValueCost,
-    critCount,
-    critCost,
-    weakPointsPurchases,
-    weakPointsCost
-  }));
+  localStorage.setItem(STORAGE_KEY, String(coins));
 }
 
 
 
-
-
-
-// kolikoiden laskenta
+//     kolikoiden laskenta     //
 
 // Laske kolikoiden määrä per klikkaus
 function getCoinsPerClick() {
@@ -124,11 +70,14 @@ function getCoinsPerClick() {
   return Math.round((1 + flatBonus) * (1 + percentageBonus) * 100) / 100;
 }
 
+function getCritChance() {
+  return Math.min(critCount * 0.025, 1);
+}
 
 // Laske kolikoiden määrä useammalle klikkaukselle
 function getCoinsForClicks(clickCount) {
   const coinsPerClick = getCoinsPerClick();
-  const critChance = Math.min(critCount * 0.025, 1);
+  const critChance = getCritChance();
   let earnings = 0;
 
   for (let click = 0; click < clickCount; click++) {
@@ -136,6 +85,12 @@ function getCoinsForClicks(clickCount) {
   }
 
   return earnings;
+}
+// Weak Pointin palkinnon laskenta
+function getWeakPointReward() {
+  const baseReward = 15 + getCoinsPerClick() * 1.5;
+  const rewardBeforeCrit = baseReward * (1 + weakPointsCount * 0.1) + weakPointsCount * 10;
+  return rewardBeforeCrit * (Math.random() < getCritChance() ? 2 : 1);
 }
 
 
@@ -149,7 +104,7 @@ function draw() {
   autoClickerButton.textContent = `Auto-clicker: ${autoClickerCost} (${autoClickerCount})`;
   moreClickValueButton.textContent = `PV • MoreClickValue: ${moreClickValueCost}`;
   critButton.textContent = `PV • Crit: ${critCost} (${critCount})`;
-  weakPointsButton.textContent = `PV • Weak Points: ${weakPointsCost} (${weakPointsPurchases})`;
+  weakPointsButton.textContent = `PV • Weak Points: ${weakPointsCost} (${weakPointsCount})`;
 
   context.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -167,14 +122,14 @@ function draw() {
     context.fillRect(square.x, canvas.height - upgradeSquareSize, upgradeSquareSize, upgradeSquareSize);
   }
 
-  if (weakPoint) {
+  for (const point of weakPoints) {
     context.beginPath();
-    context.arc(weakPoint.x, weakPoint.y, weakPoint.radius, 0, Math.PI * 2);
-    context.fillStyle = "#78e08f";
-    context.shadowColor = "rgba(120, 224, 143, .9)";
-    context.shadowBlur = 18;
+    context.arc(point.x, point.y, weakPointRadius, 0, Math.PI * 2);
+    context.fillStyle = upgradeSquareColors.weakPoints;
     context.fill();
-    context.shadowBlur = 0;
+    context.lineWidth = 4;
+    context.strokeStyle = "#ffffff";
+    context.stroke();
   }
 }
 // Lisää ostetun päivityksen neliö
@@ -205,25 +160,61 @@ function earnCoins(amount, x, y) {
   draw();
   showCoinPopup(amount, x, y);
 }
-// Tarkista, onko hiiren osoitin symbolin päällä
-function isOverSymbol(event) {
-  const rect = canvas.getBoundingClientRect();
-  if (rect.width === 0 || rect.height === 0) return false;
+// Luo Weak Pointin satunnaiseen sijaintiin
+function spawnWeakPoint() {
+  const point = {
+    x: weakPointRadius + Math.random() * (canvas.width - weakPointRadius * 2),
+    y: weakPointRadius + Math.random() * (canvas.height - weakPointRadius * 2),
+    expirationTimer: null,
+  };
+  point.expirationTimer = window.setTimeout(() => {
+    const index = weakPoints.indexOf(point);
+    if (index === -1) return;
 
-  const x = (event.clientX - rect.left) * canvas.width / rect.width;
-  const y = (event.clientY - rect.top) * canvas.height / rect.height;
-  return Math.hypot(x - coinCenterX, y - coinCenterY) <= coinRadius;
+    weakPoints.splice(index, 1);
+    draw();
+  }, weakPointLifetime);
+  weakPoints.push(point);
+}
+// Käynnistä Weak Points -spawnin ajastin, jos se ei ole jo käynnissä
+function startWeakPointSpawner() {
+  if (weakPointSpawnTimer !== null) return;
+
+  weakPointSpawnTimer = window.setInterval(() => {
+    const pointsToSpawn = Math.ceil(weakPointsCount / 2);
+    for (let index = 0; index < pointsToSpawn; index++) {
+      spawnWeakPoint();
+    }
+    draw();
+  }, weakPointSpawnInterval);
+}
+// Pysäytä Weak Points -spawnin ajastin ja poista kaikki spawnatut Weak Pointsit
+function clearWeakPoints() {
+  if (weakPointSpawnTimer !== null) {
+    window.clearInterval(weakPointSpawnTimer);
+    weakPointSpawnTimer = null;
+  }
+  for (const point of weakPoints) {
+    window.clearTimeout(point.expirationTimer);
+  }
+  weakPoints.length = 0;
 }
 
-function isOverWeakPoint(event) {
-  if (!weakPoint) return false;
-
+function getCanvasPosition(event) {
   const rect = canvas.getBoundingClientRect();
-  if (rect.width === 0 || rect.height === 0) return false;
+  if (rect.width === 0 || rect.height === 0) return null;
 
-  const x = (event.clientX - rect.left) * canvas.width / rect.width;
-  const y = (event.clientY - rect.top) * canvas.height / rect.height;
-  return Math.hypot(x - weakPoint.x, y - weakPoint.y) <= weakPoint.radius;
+  return {
+    x: (event.clientX - rect.left) * canvas.width / rect.width,
+    y: (event.clientY - rect.top) * canvas.height / rect.height,
+  };
+}
+
+// Tarkista, onko hiiren osoitin symbolin päällä
+function isOverSymbol(event) {
+  const position = getCanvasPosition(event);
+  return position !== null &&
+    Math.hypot(position.x - coinCenterX, position.y - coinCenterY) <= coinRadius;
 }
 // Lopeta auto-clicker, jos se on käynnissä
 function stopAutoClicker() {
@@ -238,46 +229,11 @@ function startAutoClicker() {
   if (autoClickTimer !== null || autoClickerCount === 0) return;
 
   autoClickTimer = window.setInterval(() => {
-    earnCoins(getCoinsForClicks(autoClickerCount), pointerX, pointerY);
+    const rect = canvas.getBoundingClientRect();
+    const popupX = rect.left + (coinCenterX / canvas.width) * rect.width;
+    const popupY = rect.top + (coinCenterY / canvas.height) * rect.height;
+    earnCoins(getCoinsForClicks(autoClickerCount), popupX, popupY);
   }, 1000);
-}
-
-function removeWeakPoint() {
-  if (weakPointTimeout !== null) {
-    window.clearTimeout(weakPointTimeout);
-    weakPointTimeout = null;
-  }
-  weakPoint = null;
-  draw();
-}
-
-function spawnWeakPoint() {
-  if (weakPointPurchases === 0 || weakPoint !== null) return;
-
-  const spawnChance = Math.min(weakPointPurchases * 0.25, 1);
-  if (Math.random() >= spawnChance) return;
-
-  const radius = 18;
-  weakPoint = {
-    x: radius + Math.random() * (canvas.width - radius * 2),
-    y: radius + Math.random() * (canvas.height - radius * 2),
-    radius
-  };
-  draw();
-  weakPointTimeout = window.setTimeout(removeWeakPoint, 3000);
-}
-
-function stopWeakPoints() {
-  if (weakPointTimer !== null) {
-    window.clearInterval(weakPointTimer);
-    weakPointTimer = null;
-  }
-  removeWeakPoint();
-}
-
-function startWeakPoints() {
-  if (weakPointTimer !== null || weakPointPurchases === 0) return;
-  weakPointTimer = window.setInterval(spawnWeakPoint, 5000);
 }
 
 // Lisää valikon avausnappi
@@ -290,16 +246,31 @@ document.getElementById("menuButton").addEventListener("click", () => {
 canvas.addEventListener("pointermove", (event) => {
   pointerX = event.clientX;
   pointerY = event.clientY;
+  hoveringSymbol = isOverSymbol(event);
+});
+
+// Lisää hiiren poistumisen kuuntelija
+canvas.addEventListener("pointerleave", () => {
+  hoveringSymbol = false;
 });
 
 
 // Lisää hiiren klikkauksen kuuntelija
 canvas.addEventListener("click", (event) => {
-  if (isOverWeakPoint(event)) {
-    const reward = Math.round((coins * 0.5 + 15) * 100) / 100;
-    earnCoins(reward, event.clientX, event.clientY);
-    removeWeakPoint();
-  } else if (isOverSymbol(event)) {
+  const position = getCanvasPosition(event);
+  if (position === null) return;
+
+  for (let index = weakPoints.length - 1; index >= 0; index--) {
+    const point = weakPoints[index];
+    if (Math.hypot(position.x - point.x, position.y - point.y) <= weakPointRadius) {
+      weakPoints.splice(index, 1);
+      window.clearTimeout(point.expirationTimer);
+      earnCoins(getWeakPointReward(), event.clientX, event.clientY);
+      return;
+    }
+  }
+
+  if (Math.hypot(position.x - coinCenterX, position.y - coinCenterY) <= coinRadius) {
     earnCoins(getCoinsForClicks(1), event.clientX, event.clientY);
   }
 });
@@ -352,17 +323,17 @@ weakPointsButton.addEventListener("click", () => {
   if (coins < weakPointsCost) return;
 
   coins -= weakPointsCost;
-  weakPointsPurchases++;
+  weakPointsCount++;
   UpgradeBuildings("weakPoints");
   weakPointsCost *= 2;
   saveGameState();
   draw();
-  startWeakPoints();
+  startWeakPointSpawner();
 });
 // nollaus
 document.getElementById("resetButton").addEventListener("click", () => {
   stopAutoClicker();
-  stopWeakPoints();
+  clearWeakPoints();
   coins = 0;
   autoClickerCost = 10;
   autoClickerCount = 0;
@@ -370,20 +341,19 @@ document.getElementById("resetButton").addEventListener("click", () => {
   moreClickValuePurchases = 0;
   critCost = 100;
   critCount = 0;
-  weakPointsCost = 10;
-  weakPointsPurchases = 0;
+  weakPointsCost = 400;
+  weakPointsCount = 0;
 // Tyhjennä ostetut päivitykset ja nollaa tila
   boughtUpgrades.autoClicker = 0;
   boughtUpgrades.moreClickValue = 0;
   boughtUpgrades.crit = 0;
   boughtUpgrades.weakPoints = 0;
   upgradeSquares.length = 0;
+  hoveringSymbol = false;
   saveGameState();
   draw();
 });
 
 draw();
-startAutoClicker();
-startWeakPoints();
 
 
