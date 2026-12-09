@@ -49,6 +49,14 @@ try {
 function saveGameState() {
   localStorage.setItem(STORAGE_KEY, String(coins));
 }
+
+
+
+
+
+
+// kolikoiden laskenta
+
 // Laske kolikoiden määrä per klikkaus
 function getCoinsPerClick() {
   const flatBonus = moreClickValuePurchases * 5;
@@ -56,6 +64,7 @@ function getCoinsPerClick() {
   
   return Math.round((1 + flatBonus) * (1 + percentageBonus) * 100) / 100;
 }
+
 
 // Laske kolikoiden määrä useammalle klikkaukselle
 function getCoinsForClicks(clickCount) {
@@ -69,6 +78,12 @@ function getCoinsForClicks(clickCount) {
 
   return earnings;
 }
+
+
+
+
+
+
 // Piirrä kolikoiden symboli ja päivitä käyttöliittymä
 function draw() {
   coinCountElement.textContent = String(Number(coins.toFixed(2)));
