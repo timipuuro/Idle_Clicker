@@ -33,7 +33,7 @@ const boughtUpgrades = {
   "crit": 0,
   "weakPoints": 0
 };
-const upgradeSquareSize = 40;
+const upgradeSquareSize = 80;
 const weakPointRadius = 18;
 const weakPointLifetime = 3000;
 const weakPointSpawnInterval = 5000;
@@ -144,7 +144,7 @@ function draw() {
   context.shadowBlur = 0;
 
   for (const square of upgradeSquares) {
-    const y = canvas.height - upgradeSquareSize - 88;
+    const y = canvas.height - upgradeSquareSize;
     if (square.upgrade === "autoClicker") {
       if (autoClickerImage.complete && autoClickerImage.naturalWidth > 0) {
         context.drawImage(
