@@ -16,7 +16,6 @@ let moreClickValuePurchases = 0;
 let critCount = 0;
 let critCost = 100;
 let weakPointsCost = 10;
-let hoveringSymbol = false;
 let autoClickTimer = null;
 let pointerX = 0;
 let pointerY = 0;
@@ -158,9 +157,7 @@ function startAutoClicker() {
   if (autoClickTimer !== null || autoClickerCount === 0) return;
 
   autoClickTimer = window.setInterval(() => {
-    if (hoveringSymbol) {
-      earnCoins(getCoinsForClicks(autoClickerCount), pointerX, pointerY);
-    }
+    earnCoins(getCoinsForClicks(autoClickerCount), pointerX, pointerY);
   }, 1000);
 }
 
@@ -174,18 +171,6 @@ document.getElementById("menuButton").addEventListener("click", () => {
 canvas.addEventListener("pointermove", (event) => {
   pointerX = event.clientX;
   pointerY = event.clientY;
-  hoveringSymbol = isOverSymbol(event);
-  if (hoveringSymbol) {
-    startAutoClicker();
-  } else {
-    stopAutoClicker();
-  }
-});
-
-// Lisää hiiren poistumisen kuuntelija
-canvas.addEventListener("pointerleave", () => {
-  hoveringSymbol = false;
-  stopAutoClicker();
 });
 
 
@@ -214,7 +199,7 @@ autoClickerButton.addEventListener("click", () => {
   autoClickerCost *= 2;
   saveGameState();
   draw();
-  if (hoveringSymbol) startAutoClicker();
+  startAutoClicker();
 });
 // Lisää klikkauksen arvoa
 moreClickValueButton.addEventListener("click", () => {
@@ -254,7 +239,6 @@ document.getElementById("resetButton").addEventListener("click", () => {
   boughtUpgrades.moreClickValue = 0;
   boughtUpgrades.crit = 0;
   upgradeSquares.length = 0;
-  hoveringSymbol = false;
   saveGameState();
   draw();
 });
