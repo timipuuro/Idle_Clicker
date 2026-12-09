@@ -1,116 +1,207 @@
-    @import url("https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap");
 
-  :root { color-scheme: dark; }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      overflow-x: hidden;
-      overflow-y: auto;
-      font-family: "Press Start 2P", monospace;
-      color: #fff;
-      background: linear-gradient(135deg, #05011b, #13000e, #070313);
-    }
-    main {
-      min-height: 100vh;
-      display: grid;
-      place-items: center;
-      padding: 24px;
-    }
-    .game {
-      width: min(1200px, 100%);
-      text-align: center;
-    }
-    h1 {
-      margin: 0 0 16px;
+:root {
+  color-scheme: dark;
+  font-family: "Press Start 2P", monospace;
+  color: #fff;
+  background: #070313;
+}
 
-      font-family: "Press Start 2P", "Courier New", monospace;
-    }
-    #status {
-      min-height: 44px;
-      margin: 0 0 16px;
-      font-size: 36px;
+* {
+  box-sizing: border-box;
+}
 
-    }
-    canvas {
-      width: 100%;
-      height: auto;
-      aspect-ratio: 900 / 520;
-      display: block;
-      border: 1px solid rgba(255,255,255,.14);
+body {
+  width: 100%;
+  min-width: 320px;
+  height: 100vh;
+  height: 100dvh;
+  margin: 0;
+  overflow: hidden;
+}
 
-      background: #1f0153;
-      cursor: pointer;
-      image-rendering: pixelated;
+main,
+.game {
+  width: 100%;
+  height: 100%;
+}
 
-    }
-    canvas:focus-visible {
-      outline: 3px solid #ffd36a;
-      outline-offset: 4px;
-    }
-    .coin-popup {
-      position: fixed;
-      z-index: 1;
-      pointer-events: none;
-      color: #fff;
-      font-family: "Press Start 2P", "Courier New", monospace;
-      font-size: 14px;
-      font-weight: 700;
-      text-shadow: 2px 2px 0 #16082f;
-      white-space: nowrap;
-      animation: coin-popup-float 1200ms linear forwards;
-      image-rendering: pixelated;
-    }
-    @keyframes coin-popup-float {
-      0%, 74% { opacity: 1; transform: translateY(4px); }
-      100% { opacity: 0; transform: translateY(-16px); }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .coin-popup { animation-name: coin-popup-fade; }
-    }
-    @keyframes coin-popup-fade {
-      0%, 74% { opacity: 1; }
-      100% { opacity: 0; }
-    }
-    #resetButton {
-      min-height: 44px;
-      margin-top: 16px;
-      padding: 10px 18px;
-      border: 0;
-     
-      background: #681b42;
-      color: #fff;
-      font: inherit;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    #resetButton:focus-visible {
-      outline: 3px solid #ffd36a;
-      outline-offset: 3px;
-    }
-    #Popup {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 12px;
-      margin-top: 16px;
-    }
-    #Popup[hidden] {
-      display: none;
-    }
-    #Popup button,
-    #menuButton {
-      min-height: 44px;
-      padding: 10px 18px;
-      border: 0;
-      border-radius: 10px;
-      background: #681b42;
-      color: #fff;
-      font: inherit;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    #Popup button:focus-visible,
-    #menuButton:focus-visible {
-      outline: 3px solid #ffd36a;
-      outline-offset: 3px;
-    }
+.game {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: linear-gradient(135deg, #05011b, #13000e, #070313);
+}
+
+#gameCanvas {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #1f0153;
+  cursor: pointer;
+  image-rendering: pixelated;
+}
+
+#gameCanvas:focus-visible {
+  outline: 3px solid #ffd36a;
+  outline-offset: -6px;
+}
+
+h1 {
+  position: absolute;
+  top: 24px;
+  left: 24px;
+  margin: 0;
+  font-size: clamp(16px, 2vw, 28px);
+}
+
+#status {
+  position: absolute;
+  top: 68px;
+  left: 24px;
+  margin: 0;
+  font-size: clamp(14px, 1.8vw, 24px);
+  text-shadow: 2px 2px 0 #16082f;
+}
+
+#Popup,
+#settingsPanel {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  right: 24px;
+  width: min(340px, calc(32vw - 24px));
+  min-width: 230px;
+  max-height: max(120px, calc(100dvh - 180px));
+  padding: 16px;
+  overflow-y: auto;
+  transform: translateY(-50%);
+  border: 2px solid rgba(255, 255, 255, .2);
+  border-radius: 12px;
+  background: rgba(15, 5, 39, .94);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, .45);
+}
+
+#Popup[hidden],
+#settingsPanel[hidden] {
+  display: none;
+}
+
+#Popup {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+#settingsPanel h2 {
+  margin: 0 0 18px;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+#settingsPanel p {
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+#Popup button,
+#settingsPanel button,
+.gameControls button {
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: #681b42;
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+#Popup button {
+  flex: 0 0 auto;
+}
+
+#resetButton {
+  margin-top: 6px;
+}
+
+#Popup button:hover,
+#settingsPanel button:hover,
+.gameControls button:hover {
+  background: #872658;
+}
+
+#Popup button:focus-visible,
+#settingsPanel button:focus-visible,
+.gameControls button:focus-visible {
+  outline: 3px solid #ffd36a;
+  outline-offset: 3px;
+}
+
+.gameControls {
+  position: absolute;
+  z-index: 3;
+  right: 24px;
+  bottom: 24px;
+  display: flex;
+  gap: 10px;
+}
+
+.coin-popup {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  text-shadow: 2px 2px 0 #16082f;
+  white-space: nowrap;
+  animation: coin-popup-float 1200ms linear forwards;
+}
+
+@keyframes coin-popup-float {
+  0%, 74% { opacity: 1; transform: translateY(4px); }
+  100% { opacity: 0; transform: translateY(-16px); }
+}
+
+@media (max-width: 700px) {
+  h1 {
+    top: 16px;
+    left: 16px;
+  }
+
+  #status {
+    top: 52px;
+    left: 16px;
+  }
+
+  #Popup,
+  #settingsPanel {
+    right: 12px;
+    width: min(300px, calc(100vw - 160px));
+    min-width: 0;
+  }
+
+  .gameControls {
+    right: 12px;
+    bottom: 12px;
+    left: 12px;
+  }
+
+  .gameControls button {
+    flex: 1;
+    padding: 8px;
+    font-size: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coin-popup {
+    animation-duration: 1s;
+  }
+}
