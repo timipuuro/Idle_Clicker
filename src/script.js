@@ -1,12 +1,16 @@
 const STORAGE_KEY = "idleFantasiaSave";
+const gameView = document.querySelector(".game");
 const canvas = document.getElementById("gameCanvas");
 const context = canvas.getContext("2d");
 const coinCountElement = document.getElementById("coinCount");
 const popup = document.getElementById("Popup");
+const settingsPanel = document.getElementById("settingsPanel");
 const autoClickerButton = document.getElementById("autoClicker");
 const moreClickValueButton = document.getElementById("moreClickValue");
 const critButton = document.getElementById("CritValue");
 const weakPointsButton = document.getElementById("WeakPoints");
+const autoClickerImage = new Image();
+autoClickerImage.src = "../stuff/Mauno.png";
 
 let coins = 0;
 let autoClickerCost = 10;
@@ -29,7 +33,7 @@ const boughtUpgrades = {
   "crit": 0,
   "weakPoints": 0
 };
-const upgradeSquareSize = 40;
+const upgradeSquareSize = 80;
 const weakPointRadius = 18;
 const weakPointLifetime = 3000;
 const weakPointSpawnInterval = 5000;
@@ -41,11 +45,33 @@ const upgradeSquareColors = {
 };
 const upgradeSquares = [];
 const weakPoints = [];
+let autoClickerAnimationFrame = null;
+const autoClickerImageCrop = { x: 56, y: 112, width: 41, height: 38 };
 
 // Määritä kolikoiden symbolin sijainti ja säde
-const coinRadius = 116;
-const coinCenterX = canvas.width - coinRadius - 28;
-const coinCenterY = canvas.height - coinRadius - 28;
+let coinRadius = 116;
+let coinCenterX = canvas.width * 0.38;
+let coinCenterY = canvas.height * 0.54;
+
+function getGameAreaWidth() {
+  const panelWidth = canvas.width <= 700
+    ? Math.min(300, canvas.width - 160)
+    : Math.max(230, Math.min(340, canvas.width * 0.32 - 24));
+  return Math.max(upgradeSquareSize, Math.min(canvas.width * 0.68, canvas.width - panelWidth - 24));
+}
+
+function resizeCanvas() {
+  const bounds = canvas.getBoundingClientRect();
+  canvas.width = Math.max(1, Math.round(bounds.width));
+  canvas.height = Math.max(1, Math.round(bounds.height));
+  coinRadius = Math.min(116, canvas.width * 0.12, canvas.height * 0.23);
+  coinCenterX = Math.max(
+    coinRadius,
+    Math.min(canvas.width * 0.38, getGameAreaWidth() - coinRadius)
+  );
+  coinCenterY = canvas.height * 0.54;
+  draw();
+}
 // Lataa tallennettu pelitila paikallisesta tallennustilasta
 try {
   const saved = Number.parseFloat(localStorage.getItem(STORAGE_KEY));
@@ -118,8 +144,25 @@ function draw() {
   context.shadowBlur = 0;
 
   for (const square of upgradeSquares) {
-    context.fillStyle = square.color;
-    context.fillRect(square.x, canvas.height - upgradeSquareSize, upgradeSquareSize, upgradeSquareSize);
+    const y = canvas.height - upgradeSquareSize;
+    if (square.upgrade === "autoClicker") {
+      if (autoClickerImage.complete && autoClickerImage.naturalWidth > 0) {
+        context.drawImage(
+          autoClickerImage,
+          autoClickerImageCrop.x,
+          autoClickerImageCrop.y,
+          autoClickerImageCrop.width,
+          autoClickerImageCrop.height,
+          square.x,
+          y,
+          upgradeSquareSize,
+          upgradeSquareSize
+        );
+      }
+    } else {
+      context.fillStyle = square.color;
+      context.fillRect(square.x, y, upgradeSquareSize, upgradeSquareSize);
+    }
   }
 
   for (const point of weakPoints) {
@@ -132,14 +175,37 @@ function draw() {
     context.stroke();
   }
 }
+autoClickerImage.addEventListener("load", draw);
+autoClickerImage.addEventListener("error", () => {
+  console.error("Could not load the auto-clicker image.");
+});
+
+function animateAutoClickers() {
+  if (autoClickerAnimationFrame !== null) return;
+
+  const animate = () => {
+    if (!upgradeSquares.some((square) => square.upgrade === "autoClicker")) {
+      autoClickerAnimationFrame = null;
+      return;
+    }
+
+    draw();
+    autoClickerAnimationFrame = window.requestAnimationFrame(animate);
+  };
+
+  autoClickerAnimationFrame = window.requestAnimationFrame(animate);
+}
+
 // Lisää ostetun päivityksen neliö
 function UpgradeBuildings(upgrade) {
   const color = upgradeSquareColors[upgrade];
   if (!color) return;
 // Lisää neliö satunnaiseen x-koordinaattiin
   boughtUpgrades[upgrade]++;
-  const x = Math.floor(Math.random() * (canvas.width - upgradeSquareSize + 1));
-  upgradeSquares.push({ x, color });
+  const gameAreaWidth = Math.floor(getGameAreaWidth());
+  const x = Math.floor(Math.random() * (gameAreaWidth - upgradeSquareSize + 1));
+  upgradeSquares.push({ x, color, upgrade });
+  if (upgrade === "autoClicker") animateAutoClickers();
 }
 
 // Näytä kolikoiden popup
@@ -148,10 +214,11 @@ function showCoinPopup(amount, x, y) {
   coinPopup.className = "coin-popup";
   coinPopup.textContent = `+${amount}`;
   coinPopup.setAttribute("aria-hidden", "true");
-  coinPopup.style.left = `${x + 12}px`;
-  coinPopup.style.top = `${y - 18}px`;
+  const bounds = gameView.getBoundingClientRect();
+  coinPopup.style.left = `${x - bounds.left + 12}px`;
+  coinPopup.style.top = `${y - bounds.top - 18}px`;
   coinPopup.addEventListener("animationend", () => coinPopup.remove(), { once: true });
-  document.body.appendChild(coinPopup);
+  gameView.appendChild(coinPopup);
 }
 // Lisää kolikoita ja näytä popup
 function earnCoins(amount, x, y) {
@@ -162,9 +229,12 @@ function earnCoins(amount, x, y) {
 }
 // Luo Weak Pointin satunnaiseen sijaintiin
 function spawnWeakPoint() {
+  const gameAreaWidth = Math.max(weakPointRadius * 2, getGameAreaWidth());
+  const minY = Math.min(96, canvas.height / 4);
+  const maxY = Math.max(minY + weakPointRadius, canvas.height - 110);
   const point = {
-    x: weakPointRadius + Math.random() * (canvas.width - weakPointRadius * 2),
-    y: weakPointRadius + Math.random() * (canvas.height - weakPointRadius * 2),
+    x: weakPointRadius + Math.random() * (gameAreaWidth - weakPointRadius * 2),
+    y: minY + Math.random() * (maxY - minY),
     expirationTimer: null,
   };
   point.expirationTimer = window.setTimeout(() => {
@@ -239,6 +309,16 @@ function startAutoClicker() {
 // Lisää valikon avausnappi
 document.getElementById("menuButton").addEventListener("click", () => {
   popup.hidden = !popup.hidden;
+  settingsPanel.hidden = true;
+  document.getElementById("menuButton").setAttribute("aria-expanded", String(!popup.hidden));
+  document.getElementById("settingsButton").setAttribute("aria-expanded", "false");
+});
+
+document.getElementById("settingsButton").addEventListener("click", () => {
+  settingsPanel.hidden = !settingsPanel.hidden;
+  popup.hidden = true;
+  document.getElementById("settingsButton").setAttribute("aria-expanded", String(!settingsPanel.hidden));
+  document.getElementById("menuButton").setAttribute("aria-expanded", "false");
 });
 
 
@@ -294,6 +374,7 @@ autoClickerButton.addEventListener("click", () => {
   saveGameState();
   draw();
   startAutoClicker();
+  if (hoveringSymbol) startAutoClicker();
 });
 // Lisää klikkauksen arvoa
 moreClickValueButton.addEventListener("click", () => {
@@ -357,3 +438,5 @@ document.getElementById("resetButton").addEventListener("click", () => {
 draw();
 
 
+window.addEventListener("resize", resizeCanvas);
+resizeCanvas();
