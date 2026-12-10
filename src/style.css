@@ -109,6 +109,7 @@ h1 {
 
 #Popup button,
 #settingsPanel button,
+#extras,
 .gameControls button {
   min-height: 48px;
   padding: 10px 12px;
@@ -124,6 +125,10 @@ h1 {
 #Popup button {
   flex: 0 0 auto;
 }
+#extras button,
+#settingsPanel button {
+  flex: 0 0 auto;
+}
 
 #resetButton {
   margin-top: 6px;
@@ -131,6 +136,7 @@ h1 {
 
 #Popup button:hover,
 #settingsPanel button:hover,
+#extras button:hover,
 .gameControls button:hover {
   background: #872658;
 }
