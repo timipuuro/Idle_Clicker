@@ -13,11 +13,11 @@ Idle fantasia ”Cookie clicker” tyylinen sivusto peli, jossa käyttäjä saa 
 1.1.	Projektin kuvaus
 Idle ”Cookie clicker” tyylinen sivusto peli, jossa käyttäjä saa rahaa painamalla esinettä. Käyttäjä voi ostaa rahallaan päivityksiä, päivityksiin kuuluu:
 
-•	AutoClicker (jokainen päivitys lisää toisen painajan), 
+•	AutoClicker (jokainen päivitys lisää yhden automaattisen painajan, joka klikkaa palloa kerran sekunnissa hiirestä riippumatta; MoreClickValue, Crit ja rahabonus vaikuttavat sen tuloihin),
 
 •	MoreClickValue (lisää painamisesta saatua rahaa +5 +5 %),
 
-•	CritValue (kriitiset panallukset asettaa 2x kertoimen saatuun rahaan. Päivitys lisää niitten mahdollisuutta 2,5%)
+•	CritValue (kriittiset osumat tuplaavat saadun rahan. Päivitys lisää niiden mahdollisuutta 2,5 %. Crit-rakennus käyttää animoitua CritLantern-tekstuuria.)
 
 •	WeakPoints (5 sekunnin välein ilmestyy ceil(tasot / 2) pistettä: tasot 1–5 tuottavat 1, 1, 2, 2, 3 pistettä. Palkkio on 15 kolikkoa + 150 % normaalista klikkauspalkkiosta; jokainen WeakPoints-taso lisää siihen 10 kolikkoa ja 10 % peruspalkkiosta. MoreClickValue kasvattaa klikkauspalkkiota ja Crit voi tuplata koko palkinnon. Piste katoaa 3 sekunnin kuluttua.)
 
