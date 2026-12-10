@@ -11,13 +11,14 @@
     <section class="game" aria-labelledby="gameTitle">
       <canvas id="gameCanvas" width="900" height="520" tabindex="0" aria-label="Idle Clicker game"></canvas>
       <h1 id="gameTitle">Idle Clicker</h1>
-      <p id="status" role="status" aria-live="polite">Raha: <strong id="coinCount">0</strong></p>
+      <p id="status" role="status" aria-live="polite">Raha: <strong id="coinCount">0</strong> <span id="moneyBonusStatus"></span></p>
 
       <section id="Popup" aria-label="Kauppa" hidden>
         <button id="autoClicker" type="button">Auto-clicker: 10</button>
         <button id="moreClickValue" type="button">PV • MoreClickValue: 45</button>
         <button id="CritValue" type="button">PV • Crit: 100 (0)</button>
         <button id="WeakPoints" type="button">PV • Weak Points: 400 (0)</button>
+        <button id="KiehkuraPoints" type="button">PV • Kiehkura Points: 1000 (0)</button>
       </section>
 
       <section id="settingsPanel" aria-label="Asetukset ja credits" hidden>
