@@ -46,17 +46,81 @@ const weakPoints = [];
 const coinRadius = 116;
 const coinCenterX = canvas.width - coinRadius - 28;
 const coinCenterY = canvas.height - coinRadius - 28;
-// Lataa tallennettu pelitila paikallisesta tallennustilasta
-try {
-  const saved = Number.parseFloat(localStorage.getItem(STORAGE_KEY));
-  if (Number.isFinite(saved) && saved >= 0) coins = saved;
-} catch (error) {
-  console.error("Could not load the saved game.", error);
+function loadGameState() {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (stored === null) return;
+
+    const savedGame = JSON.parse(stored);
+    if (typeof savedGame === "number") {
+      if (Number.isFinite(savedGame) && savedGame >= 0) coins = savedGame;
+      return;
+    }
+    if (!savedGame || typeof savedGame !== "object" || Array.isArray(savedGame)) return;
+
+    const getSavedValue = (key, fallback) => {
+      const value = savedGame[key];
+      return typeof value === "number" && Number.isFinite(value) && value >= 0
+        ? value
+        : fallback;
+    };
+
+    coins = getSavedValue("coins", coins);
+    autoClickerCost = getSavedValue("autoClickerCost", autoClickerCost);
+    autoClickerCount = Math.floor(getSavedValue("autoClickerCount", autoClickerCount));
+    moreClickValueCost = getSavedValue("moreClickValueCost", moreClickValueCost);
+    moreClickValuePurchases = Math.floor(getSavedValue("moreClickValuePurchases", moreClickValuePurchases));
+    critCount = Math.floor(getSavedValue("critCount", critCount));
+    critCost = getSavedValue("critCost", critCost);
+    weakPointsCost = getSavedValue("weakPointsCost", weakPointsCost);
+    weakPointsCount = Math.floor(getSavedValue("weakPointsCount", weakPointsCount));
+    boughtUpgrades.autoClicker = autoClickerCount;
+    boughtUpgrades.moreClickValue = moreClickValuePurchases;
+    boughtUpgrades.crit = critCount;
+    boughtUpgrades.weakPoints = weakPointsCount;
+
+    if (Array.isArray(savedGame.upgradeSquares)) {
+      upgradeSquares.length = 0;
+      for (const square of savedGame.upgradeSquares) {
+        if (
+          square &&
+          Number.isFinite(square.x) &&
+          square.x >= 0 &&
+          square.x <= canvas.width - upgradeSquareSize &&
+          Object.values(upgradeSquareColors).includes(square.color)
+        ) {
+          upgradeSquares.push({ x: square.x, color: square.color });
+        }
+      }
+    }
+  } catch (error) {
+    console.error("Could not load the saved game.", error);
+  }
 }
-// Tallenna kolikoiden määrä paikalliseen tallennustilaan
+
 function saveGameState() {
-  localStorage.setItem(STORAGE_KEY, String(coins));
+  const gameSave = {
+    coins,
+    autoClickerCost,
+    autoClickerCount,
+    moreClickValueCost,
+    moreClickValuePurchases,
+    critCount,
+    critCost,
+    weakPointsCost,
+    weakPointsCount,
+    boughtUpgrades,
+    upgradeSquares: upgradeSquares.map(({ x, color }) => ({ x, color }))
+  };
+
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(gameSave));
+  } catch (error) {
+    console.error("Could not save the game.", error);
+  }
 }
+
+loadGameState();
 
 
 
@@ -277,13 +341,6 @@ canvas.addEventListener("click", (event) => {
 
 
 
-
-
-
-
-/// päivitykset ///
-
-// Lisää auto-clicker
 autoClickerButton.addEventListener("click", () => {
   if (coins < autoClickerCost) return;
 
@@ -295,7 +352,7 @@ autoClickerButton.addEventListener("click", () => {
   draw();
   startAutoClicker();
 });
-// Lisää klikkauksen arvoa
+
 moreClickValueButton.addEventListener("click", () => {
   if (coins < moreClickValueCost) return;
 
@@ -306,7 +363,7 @@ moreClickValueButton.addEventListener("click", () => {
   saveGameState();
   draw();
 });
-// Lisää Crit-päivitys
+
 critButton.addEventListener("click", () => {
   if (coins < critCost) return;
 
@@ -318,7 +375,7 @@ critButton.addEventListener("click", () => {
   saveGameState();
   draw();
 });
-// Lisää Weak Points -päivitys
+
 weakPointsButton.addEventListener("click", () => {
   if (coins < weakPointsCost) return;
 
@@ -330,7 +387,7 @@ weakPointsButton.addEventListener("click", () => {
   draw();
   startWeakPointSpawner();
 });
-// nollaus
+
 document.getElementById("resetButton").addEventListener("click", () => {
   stopAutoClicker();
   clearWeakPoints();
@@ -343,15 +400,18 @@ document.getElementById("resetButton").addEventListener("click", () => {
   critCount = 0;
   weakPointsCost = 400;
   weakPointsCount = 0;
-// Tyhjennä ostetut päivitykset ja nollaa tila
+
   boughtUpgrades.autoClicker = 0;
   boughtUpgrades.moreClickValue = 0;
   boughtUpgrades.crit = 0;
   boughtUpgrades.weakPoints = 0;
   upgradeSquares.length = 0;
   hoveringSymbol = false;
+  upgradeSquareColors;
   saveGameState();
   draw();
 });
 
 draw();
+startAutoClicker();
+if (weakPointsCount > 0) startWeakPointSpawner();
