@@ -299,9 +299,10 @@ function startAutoClicker() {
   if (autoClickTimer !== null || autoClickerCount === 0) return;
 
   autoClickTimer = window.setInterval(() => {
-    if (hoveringSymbol) {
-      earnCoins(getCoinsForClicks(autoClickerCount), pointerX, pointerY);
-    }
+    const rect = canvas.getBoundingClientRect();
+    const popupX = rect.left + (coinCenterX / canvas.width) * rect.width;
+    const popupY = rect.top + (coinCenterY / canvas.height) * rect.height;
+    earnCoins(getCoinsForClicks(autoClickerCount), popupX, popupY);
   }, 1000);
 }
 
@@ -326,17 +327,11 @@ canvas.addEventListener("pointermove", (event) => {
   pointerX = event.clientX;
   pointerY = event.clientY;
   hoveringSymbol = isOverSymbol(event);
-  if (hoveringSymbol) {
-    startAutoClicker();
-  } else {
-    stopAutoClicker();
-  }
 });
 
 // Lisää hiiren poistumisen kuuntelija
 canvas.addEventListener("pointerleave", () => {
   hoveringSymbol = false;
-  stopAutoClicker();
 });
 
 
@@ -377,6 +372,8 @@ autoClickerButton.addEventListener("click", () => {
   UpgradeBuildings("autoClicker");
   autoClickerCost *= 2;
   saveGameState();
+  draw();
+  startAutoClicker();
   if (hoveringSymbol) startAutoClicker();
 });
 // Lisää klikkauksen arvoa
@@ -437,6 +434,9 @@ document.getElementById("resetButton").addEventListener("click", () => {
   saveGameState();
   draw();
 });
+
+draw();
+
 
 window.addEventListener("resize", resizeCanvas);
 resizeCanvas();
