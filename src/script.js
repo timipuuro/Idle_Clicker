@@ -475,6 +475,8 @@ document.getElementById("resetButton").addEventListener("click", () => {
   draw();
 });
 
+
+
 startAutoClicker();
 startWeakPointSpawner();
 draw();
