@@ -14,7 +14,7 @@ const moneyBonusStatus = document.getElementById("moneyBonusStatus");
 const autoClickerImage = new Image();
 autoClickerImage.src = "../stuff/Mauno.png";
 const critLanternImage = new Image();
-critLanternImage.src = "../textures/CritLanter.png";
+critLanternImage.src = "../textures/CritLantern.png";
 const CoinImage = new Image();
 CoinImage.src = "../textures/Patsas.png";
 
@@ -65,9 +65,9 @@ const weakPoints = [];
 const kiehkuras = [];
 const kiehkuraRadius = 25.5;
 const kiehkuraPointCount = 6;
-const critLanternFrameCount = 6;
+const critLanternFrameCount = 7;
 const critLanternFrameDuration = 200; // millisekunteina
-const critLanternGlowFrames = [20, 23, 19, 22, 18, 24];
+const critLanternGlowFrames = [20, 23, 19, 22, 18, 24, 20];
 let animatedBuildingFrame = null;
 let critLanternFrameIndex = 0;
 let lastCritLanternFrameAt = null;
@@ -166,7 +166,7 @@ function draw() {
 
   context.clearRect(0, 0, canvas.width, canvas.height);
 
-
+// Piirrä patsas symboli
   context.beginPath();
   context.arc(coinCenterX, coinCenterY, coinRadius, 0, Math.PI * 2);
   if (CoinImage.complete && CoinImage.naturalWidth > 0) {
@@ -200,7 +200,8 @@ function draw() {
     } else if (square.upgrade === "crit" &&
         critLanternImage.complete && critLanternImage.naturalWidth > 0) {
       const frameWidth = critLanternImage.naturalWidth / critLanternFrameCount;
-      context.shadowColor = "rgba(255, 158, 46, .9)";
+      const critLanternSize = upgradeSquareSize + 12;
+      context.shadowColor = "rgba(248, 45, 18, 0.9)";
       context.shadowBlur = critLanternGlowFrames[critLanternFrameIndex];
       context.drawImage(
         critLanternImage,
@@ -208,10 +209,10 @@ function draw() {
         0,
         frameWidth,
         critLanternImage.naturalHeight,
-        square.x,
-        y,
-        upgradeSquareSize,
-        upgradeSquareSize
+        square.x - (critLanternSize - upgradeSquareSize) / 2,
+        y - (critLanternSize - upgradeSquareSize),
+        critLanternSize,
+        critLanternSize
       );
       context.shadowBlur = 0;
     } else {
