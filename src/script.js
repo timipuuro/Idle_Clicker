@@ -15,6 +15,8 @@ const autoClickerImage = new Image();
 autoClickerImage.src = "../stuff/Mauno.png";
 const critLanternImage = new Image();
 critLanternImage.src = "../textures/CritLanter.png";
+const CoinImage = new Image();
+CoinImage.src = "../textures/Patsas.png";
 
 let coins = 0;
 let autoClickerCost = 45;
@@ -64,7 +66,7 @@ const kiehkuras = [];
 const kiehkuraRadius = 25.5;
 const kiehkuraPointCount = 6;
 const critLanternFrameCount = 6;
-const critLanternFrameDuration = 150;
+const critLanternFrameDuration = 200; // millisekunteina
 const critLanternGlowFrames = [20, 23, 19, 22, 18, 24];
 let animatedBuildingFrame = null;
 let critLanternFrameIndex = 0;
@@ -87,12 +89,10 @@ function resizeCanvas() {
   const bounds = canvas.getBoundingClientRect();
   canvas.width = Math.max(1, Math.round(bounds.width));
   canvas.height = Math.max(1, Math.round(bounds.height));
-  coinRadius = Math.min(116, canvas.width * 0.12, canvas.height * 0.23);
-  coinCenterX = Math.max(
-    coinRadius,
-    Math.min(canvas.width * 0.38, getGameAreaWidth() - coinRadius)
-  );
-  coinCenterY = canvas.height * 0.54;
+  context.imageSmoothingEnabled = false;
+  coinRadius = Math.min(180, canvas.width * 0.18, canvas.height * 0.3);
+  coinCenterX = canvas.width / 2;
+  coinCenterY = canvas.height - coinRadius;
   draw();
 }
 // Lataa tallennettu pelitila paikallisesta tallennustilasta
@@ -155,7 +155,7 @@ function updateStatus() {
     ? `(+25% raha: ${(bonusTimeLeft / 1000).toFixed(1)} s)`
     : "";
 }
-
+// Piirrä pelialueen sisältö
 function draw() {
   updateStatus();
   autoClickerButton.textContent = `Auto-clicker: ${autoClickerCost} (${autoClickerCount})`;
@@ -169,11 +169,16 @@ function draw() {
 
   context.beginPath();
   context.arc(coinCenterX, coinCenterY, coinRadius, 0, Math.PI * 2);
-  context.fillStyle = "#f3b82d";
-  context.shadowColor = "rgba(255, 211, 106, .8)";
-  context.shadowBlur = 28;
-  context.fill();
-  context.shadowBlur = 0;
+  if (CoinImage.complete && CoinImage.naturalWidth > 0) {
+    context.drawImage(
+      CoinImage,
+      coinCenterX - coinRadius,
+      coinCenterY - coinRadius,
+      coinRadius * 2,
+      coinRadius * 2
+    );
+  }
+// Piirrä ostetut päivitykset
 
   for (const square of upgradeSquares) {
     const y = canvas.height - upgradeSquareSize;
@@ -191,6 +196,7 @@ function draw() {
           upgradeSquareSize
         );
       }
+      // Piirrä varjostus auto-clickerille
     } else if (square.upgrade === "crit" &&
         critLanternImage.complete && critLanternImage.naturalWidth > 0) {
       const frameWidth = critLanternImage.naturalWidth / critLanternFrameCount;
@@ -233,7 +239,7 @@ function draw() {
     context.lineWidth = 5;
     context.strokeStyle = "rgba(255, 255, 255, .7)";
     context.stroke();
-
+// Piirrä Kiehkura-pisteet
     kiehkura.points.forEach((point, index) => {
       context.beginPath();
       context.arc(point.x, point.y, kiehkuraRadius, 0, Math.PI * 2);
