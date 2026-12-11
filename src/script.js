@@ -82,44 +82,124 @@ const moreclickvalueImageCrop = { x: 159, y: 260, width: 200, height: 190 };
 
 
 // Määritä kolikoiden symbolin sijainti ja säde
-let coinRadius = 116;
-let coinCenterX = canvas.width * 0.38;
-let coinCenterY = canvas.height * 0.54;
+const coinRadius = 116;
+const coinCenterX = canvas.width - coinRadius - 28;
+const coinCenterY = canvas.height - coinRadius - 28;
+
+function getIncomeMultiplier() {
+  return Date.now() < moneyBonusUntil ? 1.25 : 1;
+}
 
 function getGameAreaWidth() {
   const panelWidth = canvas.width <= 700
-    ? Math.min(300, canvas.width - 160)
+    ? Math.max(0, canvas.width - 160)
     : Math.max(230, Math.min(340, canvas.width * 0.32 - 24));
-  return Math.max(upgradeSquareSize, Math.min(canvas.width * 0.68, canvas.width - panelWidth - 24));
+  return Math.max(upgradeSquareSize, canvas.width - panelWidth - 24);
 }
 
-function resizeCanvas() {
-  const bounds = canvas.getBoundingClientRect();
-  canvas.width = Math.max(1, Math.round(bounds.width));
-  canvas.height = Math.max(1, Math.round(bounds.height));
-  coinRadius = Math.min(116, canvas.width * 0.12, canvas.height * 0.23);
-  coinCenterX = Math.max(
-    coinRadius,
-    Math.min(canvas.width * 0.38, getGameAreaWidth() - coinRadius)
-  );
-  coinCenterY = canvas.height * 0.54;
-  draw();
+function getSavedNumber(savedGame, key, fallback) {
+  const value = savedGame[key];
+  return typeof value === "number" && Number.isFinite(value) && value >= 0
+    ? value
+    : fallback;
 }
-// Lataa tallennettu pelitila paikallisesta tallennustilasta
-try {
-  const saved = Number.parseFloat(localStorage.getItem(STORAGE_KEY));
-  if (Number.isFinite(saved) && saved >= 0) coins = saved;
-} catch (error) {
-  console.error("Could not load the saved game.", error);
+
+// Lataa tallennettu pelitila paikallisesta tallennustilasta.
+function loadGameState() {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (stored === null) return;
+
+    const savedGame = JSON.parse(stored);
+    if (typeof savedGame === "number") {
+      if (Number.isFinite(savedGame) && savedGame >= 0) coins = savedGame;
+      return;
+    }
+    if (!savedGame || typeof savedGame !== "object" || Array.isArray(savedGame)) return;
+
+    coins = getSavedNumber(savedGame, "coins", coins);
+    autoClickerCost = getSavedNumber(savedGame, "autoClickerCost", autoClickerCost);
+    autoClickerCount = Math.floor(getSavedNumber(savedGame, "autoClickerCount", autoClickerCount));
+    moreClickValueCost = getSavedNumber(savedGame, "moreClickValueCost", moreClickValueCost);
+    moreClickValuePurchases = Math.floor(getSavedNumber(savedGame, "moreClickValuePurchases", moreClickValuePurchases));
+    critCost = getSavedNumber(savedGame, "critCost", critCost);
+    critCount = Math.floor(getSavedNumber(savedGame, "critCount", critCount));
+    weakPointsCost = getSavedNumber(savedGame, "weakPointsCost", weakPointsCost);
+    weakPointsCount = Math.floor(getSavedNumber(savedGame, "weakPointsCount", weakPointsCount));
+
+    boughtUpgrades.autoClicker = autoClickerCount;
+    boughtUpgrades.moreClickValue = moreClickValuePurchases;
+    boughtUpgrades.crit = critCount;
+    boughtUpgrades.weakPoints = weakPointsCount;
+
+    if (Array.isArray(savedGame.upgradeSquares)) {
+      for (const square of savedGame.upgradeSquares) {
+        const upgrade = square && upgradeSquareColors[square.upgrade]
+          ? square.upgrade
+          : Object.keys(upgradeSquareColors).find((key) => square && upgradeSquareColors[key] === square.color);
+        if (
+          square &&
+          Number.isFinite(square.x) &&
+          square.x >= 0 &&
+          square.x <= canvas.width - upgradeSquareSize &&
+          upgrade
+        ) {
+          upgradeSquares.push({
+            x: square.x,
+            color: upgradeSquareColors[upgrade],
+            upgrade
+          });
+        }
+      }
+    } else {
+      const savedCounts = {
+        autoClicker: autoClickerCount,
+        moreClickValue: moreClickValuePurchases,
+        crit: critCount,
+        weakPoints: weakPointsCount
+      };
+      for (const [upgrade, count] of Object.entries(savedCounts)) {
+        for (let index = 0; index < count; index++) {
+          const x = Math.floor(Math.random() * (getGameAreaWidth() - upgradeSquareSize + 1));
+          upgradeSquares.push({ x, color: upgradeSquareColors[upgrade], upgrade });
+        }
+      }
+    }
+  } catch (error) {
+    console.error("Could not load the saved game.", error);
+  }
 }
-// Tallenna kolikoiden määrä paikalliseen tallennustilaan
+
+// Tallenna kolikot, päivitykset ja niiden ruudut.
 function saveGameState() {
-  localStorage.setItem(STORAGE_KEY, String(coins));
+  const gameSave = {
+    coins,
+    autoClickerCost,
+    autoClickerCount,
+    moreClickValueCost,
+    moreClickValuePurchases,
+    critCost,
+    critCount,
+    weakPointsCost,
+    weakPointsCount,
+    upgradeSquares: upgradeSquares.map(({ x, upgrade }) => ({ x, upgrade }))
+  };
+
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(gameSave));
+  } catch (error) {
+    console.error("Could not save the game.", error);
+  }
 }
 
+loadGameState();
 
 
-//     kolikoiden laskenta     //
+
+
+
+
+// kolikoiden laskenta
 
 // Laske kolikoiden määrä per klikkaus
 function getCoinsPerClick() {
@@ -145,13 +225,21 @@ function getCoinsForClicks(clickCount) {
 
   return earnings;
 }
-// Weak Pointin palkinnon laskenta
+
 function getWeakPointReward() {
   const baseReward = 15 + getCoinsPerClick() * 1.5;
   const rewardBeforeCrit = baseReward * (1 + weakPointsCount * 0.5) + weakPointsCount * 10;
   return rewardBeforeCrit * (Math.random() < getCritChance() ? 2 : 1);
 }
 
+function getCanvasPosition(event) {
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width === 0 || rect.height === 0) return null;
+  return {
+    x: (event.clientX - rect.left) * canvas.width / rect.width,
+    y: (event.clientY - rect.top) * canvas.height / rect.height
+  };
+}
 
 
 
@@ -249,7 +337,7 @@ function draw() {
     context.arc(point.x, point.y, weakPointRadius, 0, Math.PI * 2);
     context.fillStyle = upgradeSquareColors.weakPoints;
     context.fill();
-    context.lineWidth = 4;
+    context.lineWidth = 3;
     context.strokeStyle = "#ffffff";
     context.stroke();
   }
@@ -762,7 +850,7 @@ canvas.addEventListener("click", (event) => {
 
   if (collectWeakPointAtPosition(position, event.clientX, event.clientY)) return;
 
-  if (Math.hypot(position.x - coinCenterX, position.y - coinCenterY) <= coinRadius) {
+  if (isOverSymbol(event)) {
     earnCoins(getCoinsForClicks(1), event.clientX, event.clientY);
   }
 });
@@ -788,7 +876,7 @@ autoClickerButton.addEventListener("click", () => {
   saveGameState();
   startAutoClicker();
 });
-// Lisää klikkauksen arvoa
+
 moreClickValueButton.addEventListener("click", () => {
   if (coins < moreClickValueCost) return;
 
@@ -799,7 +887,7 @@ moreClickValueButton.addEventListener("click", () => {
   saveGameState();
   draw();
 });
-// Lisää Crit-päivitys
+
 critButton.addEventListener("click", () => {
   if (coins < critCost) return;
 
@@ -811,7 +899,7 @@ critButton.addEventListener("click", () => {
   saveGameState();
   draw();
 });
-// Lisää Weak Points -päivitys
+
 weakPointsButton.addEventListener("click", () => {
   if (coins < weakPointsCost) return;
 
@@ -871,5 +959,6 @@ document.getElementById("resetButton").addEventListener("click", () => {
   draw();
 });
 
-window.addEventListener("resize", resizeCanvas);
-resizeCanvas();
+startAutoClicker();
+startWeakPointSpawner();
+draw();
