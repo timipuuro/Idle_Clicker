@@ -12,11 +12,13 @@ const weakPointsButton = document.getElementById("WeakPoints");
 const KiehkuraPointsButton = document.getElementById("KiehkuraPoints");
 const moneyBonusStatus = document.getElementById("moneyBonusStatus");
 const autoClickerImage = new Image();
-autoClickerImage.src = "../stuff/Mauno.png";
+autoClickerImage.src = "../textures/Mauno.png";
 const critLanternImage = new Image();
 critLanternImage.src = "../textures/CritLanter.png";
 const CoinImage = new Image();
 CoinImage.src = "../textures/Patsas.png";
+const moreclickvalueImage = new Image();
+moreclickvalueImage.src = "../textures/Torni.png";
 
 let coins = 0;
 let autoClickerCost = 45;
@@ -71,18 +73,30 @@ const critLanternGlowFrames = [20, 23, 19, 22, 18, 24];
 let animatedBuildingFrame = null;
 let critLanternFrameIndex = 0;
 let lastCritLanternFrameAt = null;
-const autoClickerImageCrop = { x: 56, y: 112, width: 41, height: 38 };
+const autoClickerFrameCount = 12;
+const autoClickerFrameDuration = 150;
+const autoClickerImageCrop = { x: 208, y: 440, width: 200, height: 160 };
+const autoClickerDrawWidth = 72;
+const autoClickerDrawHeight = 58;
+let autoClickerFrameIndex = 0;
+let lastAutoClickerFrameAt = null;
+const moreclickvalueImageCrop = { x: 159, y: 260, width: 200, height: 190 };
+
 
 // Määritä kolikoiden symbolin sijainti ja säde
-let coinRadius = 116;
-let coinCenterX = canvas.width * 0.38;
-let coinCenterY = canvas.height * 0.54;
+const coinRadius = 116;
+const coinCenterX = canvas.width - coinRadius - 28;
+const coinCenterY = canvas.height - coinRadius - 28;
+
+function getIncomeMultiplier() {
+  return Date.now() < moneyBonusUntil ? 1.25 : 1;
+}
 
 function getGameAreaWidth() {
   const panelWidth = canvas.width <= 700
-    ? Math.min(300, canvas.width - 160)
+    ? Math.max(0, canvas.width - 160)
     : Math.max(230, Math.min(340, canvas.width * 0.32 - 24));
-  return Math.max(upgradeSquareSize, Math.min(canvas.width * 0.68, canvas.width - panelWidth - 24));
+  return Math.max(upgradeSquareSize, canvas.width - panelWidth - 24);
 }
 
 function resizeCanvas() {
@@ -94,22 +108,116 @@ function resizeCanvas() {
   coinCenterX = canvas.width / 2;
   coinCenterY = canvas.height - coinRadius;
   draw();
+function getSavedNumber(savedGame, key, fallback) {
+  const value = savedGame[key];
+  return typeof value === "number" && Number.isFinite(value) && value >= 0
+    ? value
+    : fallback;
 }
-// Lataa tallennettu pelitila paikallisesta tallennustilasta
-try {
-  const saved = Number.parseFloat(localStorage.getItem(STORAGE_KEY));
-  if (Number.isFinite(saved) && saved >= 0) coins = saved;
-} catch (error) {
-  console.error("Could not load the saved game.", error);
+
+// Lataa tallennettu pelitila paikallisesta tallennustilasta.
+function loadGameState() {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (stored === null) return;
+
+    const savedGame = JSON.parse(stored);
+    if (typeof savedGame === "number") {
+      if (Number.isFinite(savedGame) && savedGame >= 0) coins = savedGame;
+      return;
+    }
+    if (!savedGame || typeof savedGame !== "object" || Array.isArray(savedGame)) return;
+
+    coins = getSavedNumber(savedGame, "coins", coins);
+    autoClickerCost = getSavedNumber(savedGame, "autoClickerCost", autoClickerCost);
+    autoClickerCount = Math.floor(getSavedNumber(savedGame, "autoClickerCount", autoClickerCount));
+    moreClickValueCost = getSavedNumber(savedGame, "moreClickValueCost", moreClickValueCost);
+    moreClickValuePurchases = Math.floor(getSavedNumber(savedGame, "moreClickValuePurchases", moreClickValuePurchases));
+    critCost = getSavedNumber(savedGame, "critCost", critCost);
+    critCount = Math.floor(getSavedNumber(savedGame, "critCount", critCount));
+    weakPointsCost = getSavedNumber(savedGame, "weakPointsCost", weakPointsCost);
+    weakPointsCount = Math.floor(getSavedNumber(savedGame, "weakPointsCount", weakPointsCount));
+    KiehkuraPointsCost = getSavedNumber(savedGame, "KiehkuraPointsCost", KiehkuraPointsCost);
+KiehkuraPointsCount = Math.floor(
+  getSavedNumber(savedGame, "KiehkuraPointsCount", KiehkuraPointsCount)
+);
+boughtUpgrades.KiehkuraPoints = KiehkuraPointsCount;
+
+    boughtUpgrades.autoClicker = autoClickerCount;
+    boughtUpgrades.moreClickValue = moreClickValuePurchases;
+    boughtUpgrades.crit = critCount;
+    boughtUpgrades.weakPoints = weakPointsCount;
+
+    if (Array.isArray(savedGame.upgradeSquares)) {
+      for (const square of savedGame.upgradeSquares) {
+        const upgrade = square && upgradeSquareColors[square.upgrade]
+          ? square.upgrade
+          : Object.keys(upgradeSquareColors).find((key) => square && upgradeSquareColors[key] === square.color);
+        if (
+          square &&
+          Number.isFinite(square.x) &&
+          square.x >= 0 &&
+          square.x <= canvas.width - upgradeSquareSize &&
+          upgrade
+        ) {
+          upgradeSquares.push({
+            x: square.x,
+            color: upgradeSquareColors[upgrade],
+            upgrade
+          });
+        }
+      }
+    } else {
+      const savedCounts = {
+        autoClicker: autoClickerCount,
+        moreClickValue: moreClickValuePurchases,
+        crit: critCount,
+        weakPoints: weakPointsCount
+      };
+      for (const [upgrade, count] of Object.entries(savedCounts)) {
+        for (let index = 0; index < count; index++) {
+          const x = Math.floor(Math.random() * (getGameAreaWidth() - upgradeSquareSize + 1));
+          upgradeSquares.push({ x, color: upgradeSquareColors[upgrade], upgrade });
+        }
+      }
+    }
+  } catch (error) {
+    console.error("Could not load the saved game.", error);
+  }
 }
-// Tallenna kolikoiden määrä paikalliseen tallennustilaan
+
+// Tallenna kolikot, päivitykset ja niiden ruudut.
 function saveGameState() {
-  localStorage.setItem(STORAGE_KEY, String(coins));
+  const gameSave = {
+    coins,
+    autoClickerCost,
+    autoClickerCount,
+    moreClickValueCost,
+    moreClickValuePurchases,
+    critCost,
+    critCount,
+    weakPointsCost,
+    weakPointsCount,
+    KiehkuraPointsCost,
+    KiehkuraPointsCount,
+    upgradeSquares: upgradeSquares.map(({ x, upgrade }) => ({ x, upgrade }))
+  };
+
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(gameSave));
+  } catch (error) {
+    console.error("Could not save the game.", error);
+  }
 }
 
+loadGameState();
 
 
-//     kolikoiden laskenta     //
+
+
+
+
+// kolikoiden laskenta
 
 // Laske kolikoiden määrä per klikkaus
 function getCoinsPerClick() {
@@ -135,13 +243,21 @@ function getCoinsForClicks(clickCount) {
 
   return earnings;
 }
-// Weak Pointin palkinnon laskenta
+
 function getWeakPointReward() {
   const baseReward = 15 + getCoinsPerClick() * 1.5;
   const rewardBeforeCrit = baseReward * (1 + weakPointsCount * 0.5) + weakPointsCount * 10;
   return rewardBeforeCrit * (Math.random() < getCritChance() ? 2 : 1);
 }
 
+function getCanvasPosition(event) {
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width === 0 || rect.height === 0) return null;
+  return {
+    x: (event.clientX - rect.left) * canvas.width / rect.width,
+    y: (event.clientY - rect.top) * canvas.height / rect.height
+  };
+}
 
 
 
@@ -154,6 +270,10 @@ function updateStatus() {
   moneyBonusStatus.textContent = bonusTimeLeft > 0
     ? `(+25% raha: ${(bonusTimeLeft / 1000).toFixed(1)} s)`
     : "";
+    const bonusPercent = KiehkuraPointsCount >= 5 ? 40 : 25;
+moneyBonusStatus.textContent = bonusTimeLeft > 0
+  ? `(+${bonusPercent}% raha: ${(bonusTimeLeft / 1000).toFixed(1)} s)`
+  : "";
 }
 // Piirrä pelialueen sisältö
 function draw() {
@@ -184,16 +304,17 @@ function draw() {
     const y = canvas.height - upgradeSquareSize;
     if (square.upgrade === "autoClicker") {
       if (autoClickerImage.complete && autoClickerImage.naturalWidth > 0) {
+        const frameWidth = autoClickerImage.naturalWidth / autoClickerFrameCount;
         context.drawImage(
           autoClickerImage,
-          autoClickerImageCrop.x,
+          autoClickerFrameIndex * frameWidth + autoClickerImageCrop.x,
           autoClickerImageCrop.y,
           autoClickerImageCrop.width,
           autoClickerImageCrop.height,
-          square.x,
-          y,
-          upgradeSquareSize,
-          upgradeSquareSize
+          square.x + (upgradeSquareSize - autoClickerDrawWidth) / 2,
+          y + upgradeSquareSize - autoClickerDrawHeight,
+          autoClickerDrawWidth,
+          autoClickerDrawHeight
         );
       }
       // Piirrä varjostus auto-clickerille
@@ -214,18 +335,37 @@ function draw() {
         upgradeSquareSize
       );
       context.shadowBlur = 0;
+    } else if (square.upgrade === "moreClickValue") {
+      if (moreclickvalueImage.complete && moreclickvalueImage.naturalWidth > 0) {
+        context.drawImage(
+          moreclickvalueImage,
+          moreclickvalueImageCrop.x,
+          moreclickvalueImageCrop.y,
+          moreclickvalueImageCrop.width,
+          moreclickvalueImageCrop.height,
+          square.x,
+          y,
+          upgradeSquareSize,
+          upgradeSquareSize
+        );
+      } else {
+        context.fillStyle = square.color;
+        context.fillRect(square.x, y, upgradeSquareSize, upgradeSquareSize);
+      }
     } else {
       context.fillStyle = square.color;
       context.fillRect(square.x, y, upgradeSquareSize, upgradeSquareSize);
     }
+
   }
+
 // Piirrä Weak Pointit
   for (const point of weakPoints) {
     context.beginPath();
     context.arc(point.x, point.y, weakPointRadius, 0, Math.PI * 2);
     context.fillStyle = upgradeSquareColors.weakPoints;
     context.fill();
-    context.lineWidth = 4;
+    context.lineWidth = 3;
     context.strokeStyle = "#ffffff";
     context.stroke();
   }
@@ -269,6 +409,10 @@ critLanternImage.addEventListener("load", draw);
 critLanternImage.addEventListener("error", () => {
   console.error("Could not load the CritLantern texture.");
 });
+moreclickvalueImage.addEventListener("load", draw);
+moreclickvalueImage.addEventListener("error", () => {
+  console.error("Could not load the more click value image.");
+});
 
 
 
@@ -282,12 +426,28 @@ function animateUpgradeBuildings() {
     const hasCritLanterns = upgradeSquares.some((square) => square.upgrade === "crit");
     if (!hasAutoClickers && !hasCritLanterns) {
       animatedBuildingFrame = null;
+      autoClickerFrameIndex = 0;
+      lastAutoClickerFrameAt = null;
       critLanternFrameIndex = 0;
       lastCritLanternFrameAt = null;
       return;
     }
 
-    let shouldDraw = hasAutoClickers;
+    let shouldDraw = false;
+    if (hasAutoClickers) {
+      if (lastAutoClickerFrameAt === null) {
+        lastAutoClickerFrameAt = timestamp;
+        shouldDraw = true;
+      } else if (timestamp - lastAutoClickerFrameAt >= autoClickerFrameDuration) {
+        autoClickerFrameIndex = (autoClickerFrameIndex + 1) % autoClickerFrameCount;
+        lastAutoClickerFrameAt = timestamp;
+        shouldDraw = true;
+      }
+    } else {
+      autoClickerFrameIndex = 0;
+      lastAutoClickerFrameAt = null;
+    }
+
     if (hasCritLanterns) {
       if (lastCritLanternFrameAt === null) {
         lastCritLanternFrameAt = timestamp;
@@ -411,6 +571,7 @@ function removeKiehkura(kiehkura) {
 
 // Luo kuuden pallon ketjun pelialueelle.
 function spawnKiehkura() {
+  if (KiehkuraPointsCount < 5 && kiehkuras.length >= 1) return;
   const gameAreaWidth = Math.max(kiehkuraRadius * 2, getGameAreaWidth());
   const minX = kiehkuraRadius;
   const maxX = Math.max(minX, gameAreaWidth - kiehkuraRadius);
@@ -501,7 +662,7 @@ function spawnKiehkura() {
   const kiehkura = { points, nextPoint: 0, expirationTimer: null };
   kiehkura.expirationTimer = window.setTimeout(
     () => removeKiehkura(kiehkura),
-    weakPointLifetime
+    weakPointLifetime + (KiehkuraPointsCount >= 5 ? 2000 : 0)
   );
   kiehkuras.push(kiehkura);
   draw();
@@ -511,7 +672,7 @@ function startKiehkuraSpawner() {
   if (kiehkuraSpawnTimer !== null) return;
 
   kiehkuraSpawnTimer = window.setInterval(() => {
-    const pointsToSpawn = Math.ceil(KiehkuraPointsCount / 2);
+    const pointsToSpawn = Math.min(2, Math.ceil(KiehkuraPointsCount / 2));
     for (let index = 0; index < pointsToSpawn; index++) {
       spawnKiehkura();
     }
@@ -530,7 +691,9 @@ function clearKiehkuras() {
 }
 
 function getIncomeMultiplier() {
-  return Date.now() < moneyBonusUntil ? 1.25 : 1;
+  return Date.now() < moneyBonusUntil
+    ? (KiehkuraPointsCount >= 5 ? 1.40 : 1.25)
+    : 1;
 }
 
 function activateMoneyBonus() {
@@ -654,6 +817,7 @@ document.getElementById("settingsButton").addEventListener("click", () => {
 
 
 
+
 // hiiren liikkeen ja klikkauksen kuuntelijat
 
 // Lisää hiiren liikkeen kuuntelija
@@ -707,6 +871,12 @@ canvas.addEventListener("pointercancel", () => {
   suppressNextClick = false;
 });
 // Lisää hiiren klikkauksen kuuntelija
+function isOverSymbol(event) {
+  const position = getCanvasPosition(event);
+  return position !== null &&
+    Math.hypot(position.x - coinCenterX, position.y - coinCenterY) <= coinRadius;
+}
+
 canvas.addEventListener("click", (event) => {
   if (suppressNextClick) {
     suppressNextClick = false;
@@ -718,16 +888,10 @@ canvas.addEventListener("click", (event) => {
 
   if (collectWeakPointAtPosition(position, event.clientX, event.clientY)) return;
 
-  if (Math.hypot(position.x - coinCenterX, position.y - coinCenterY) <= coinRadius) {
+  if (isOverSymbol(event)) {
     earnCoins(getCoinsForClicks(1), event.clientX, event.clientY);
   }
 });
-
-
-
-
-
-
 
 
 
@@ -744,7 +908,7 @@ autoClickerButton.addEventListener("click", () => {
   saveGameState();
   startAutoClicker();
 });
-// Lisää klikkauksen arvoa
+
 moreClickValueButton.addEventListener("click", () => {
   if (coins < moreClickValueCost) return;
 
@@ -755,7 +919,7 @@ moreClickValueButton.addEventListener("click", () => {
   saveGameState();
   draw();
 });
-// Lisää Crit-päivitys
+
 critButton.addEventListener("click", () => {
   if (coins < critCost) return;
 
@@ -767,7 +931,7 @@ critButton.addEventListener("click", () => {
   saveGameState();
   draw();
 });
-// Lisää Weak Points -päivitys
+
 weakPointsButton.addEventListener("click", () => {
   if (coins < weakPointsCost) return;
 
@@ -792,6 +956,12 @@ KiehkuraPointsButton.addEventListener("click", () => {
   spawnKiehkura();
   startKiehkuraSpawner();
 });
+
+
+
+
+
+
 // nollaus
 document.getElementById("resetButton").addEventListener("click", () => {
   stopAutoClicker();
@@ -825,7 +995,15 @@ document.getElementById("resetButton").addEventListener("click", () => {
   upgradeSquares.length = 0;
   saveGameState();
   draw();
+
 });
 
-window.addEventListener("resize", resizeCanvas);
-resizeCanvas();
+
+
+startAutoClicker();
+startWeakPointSpawner();
+if (KiehkuraPointsCount > 0) {
+  spawnKiehkura();
+  startKiehkuraSpawner();
+}
+draw();
