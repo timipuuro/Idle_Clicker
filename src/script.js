@@ -14,9 +14,9 @@ const moneyBonusStatus = document.getElementById("moneyBonusStatus");
 const autoClickerImage = new Image();
 autoClickerImage.src = "../textures/Mauno.png";
 const critLanternImage = new Image();
-critLanternImage.src = "../textures/CritLanter.png";
 const CoinImage = new Image();
 CoinImage.src = "../textures/Patsas.png";
+critLanternImage.src = "../textures/CritLanter.png";
 const moreclickvalueImage = new Image();
 moreclickvalueImage.src = "../textures/Torni.png";
 
@@ -61,6 +61,8 @@ const upgradeSquareColors = {
   "weakPoints": "#82ff6b",
   "KiehkuraPoints": "#ffcc00"
 };
+
+
 // Määritä pelialueen leveys ja korkeus
 const upgradeSquares = [];
 const weakPoints = [];
@@ -68,7 +70,7 @@ const kiehkuras = [];
 const kiehkuraRadius = 25.5;
 const kiehkuraPointCount = 6;
 const critLanternFrameCount = 6;
-const critLanternFrameDuration = 200; // millisekunteina
+const critLanternFrameDuration = 150;
 const critLanternGlowFrames = [20, 23, 19, 22, 18, 24];
 let animatedBuildingFrame = null;
 let critLanternFrameIndex = 0;
@@ -99,15 +101,6 @@ function getGameAreaWidth() {
   return Math.max(upgradeSquareSize, canvas.width - panelWidth - 24);
 }
 
-function resizeCanvas() {
-  const bounds = canvas.getBoundingClientRect();
-  canvas.width = Math.max(1, Math.round(bounds.width));
-  canvas.height = Math.max(1, Math.round(bounds.height));
-  context.imageSmoothingEnabled = false;
-  coinRadius = Math.min(180, canvas.width * 0.18, canvas.height * 0.3);
-  coinCenterX = canvas.width / 2;
-  coinCenterY = canvas.height - coinRadius;
-  draw();
 function getSavedNumber(savedGame, key, fallback) {
   const value = savedGame[key];
   return typeof value === "number" && Number.isFinite(value) && value >= 0
@@ -236,18 +229,25 @@ function getCoinsForClicks(clickCount) {
   const coinsPerClick = getCoinsPerClick();
   const critChance = getCritChance();
   let earnings = 0;
+  let isCrit = false;
 
   for (let click = 0; click < clickCount; click++) {
-    earnings += coinsPerClick * (Math.random() < critChance ? 2 : 1);
+    const clickIsCrit = Math.random() < critChance;
+    if (clickIsCrit) isCrit = true;
+    earnings += coinsPerClick * (clickIsCrit ? 2 : 1);
   }
 
-  return earnings;
+  return { amount: earnings, isCrit };
 }
 
 function getWeakPointReward() {
   const baseReward = 15 + getCoinsPerClick() * 1.5;
   const rewardBeforeCrit = baseReward * (1 + weakPointsCount * 0.5) + weakPointsCount * 10;
-  return rewardBeforeCrit * (Math.random() < getCritChance() ? 2 : 1);
+  const isCrit = Math.random() < getCritChance();
+  return {
+    amount: rewardBeforeCrit * (isCrit ? 2 : 1),
+    isCrit
+  };
 }
 
 function getCanvasPosition(event) {
@@ -275,7 +275,7 @@ moneyBonusStatus.textContent = bonusTimeLeft > 0
   ? `(+${bonusPercent}% raha: ${(bonusTimeLeft / 1000).toFixed(1)} s)`
   : "";
 }
-// Piirrä pelialueen sisältö
+
 function draw() {
   updateStatus();
   autoClickerButton.textContent = `Auto-clicker: ${autoClickerCost} (${autoClickerCount})`;
@@ -289,16 +289,11 @@ function draw() {
 
   context.beginPath();
   context.arc(coinCenterX, coinCenterY, coinRadius, 0, Math.PI * 2);
-  if (CoinImage.complete && CoinImage.naturalWidth > 0) {
-    context.drawImage(
-      CoinImage,
-      coinCenterX - coinRadius,
-      coinCenterY - coinRadius,
-      coinRadius * 2,
-      coinRadius * 2
-    );
-  }
-// Piirrä ostetut päivitykset
+  context.fillStyle = "#f3b82d";
+  context.shadowColor = "rgba(255, 211, 106, .8)";
+  context.shadowBlur = 28;
+  context.fill();
+  context.shadowBlur = 0;
 
   for (const square of upgradeSquares) {
     const y = canvas.height - upgradeSquareSize;
@@ -317,7 +312,6 @@ function draw() {
           autoClickerDrawHeight
         );
       }
-      // Piirrä varjostus auto-clickerille
     } else if (square.upgrade === "crit" &&
         critLanternImage.complete && critLanternImage.naturalWidth > 0) {
       const frameWidth = critLanternImage.naturalWidth / critLanternFrameCount;
@@ -334,6 +328,9 @@ function draw() {
         upgradeSquareSize,
         upgradeSquareSize
       );
+
+      
+      
       context.shadowBlur = 0;
     } else if (square.upgrade === "moreClickValue") {
       if (moreclickvalueImage.complete && moreclickvalueImage.naturalWidth > 0) {
@@ -379,7 +376,7 @@ function draw() {
     context.lineWidth = 5;
     context.strokeStyle = "rgba(255, 255, 255, .7)";
     context.stroke();
-// Piirrä Kiehkura-pisteet
+
     kiehkura.points.forEach((point, index) => {
       context.beginPath();
       context.arc(point.x, point.y, kiehkuraRadius, 0, Math.PI * 2);
@@ -478,9 +475,11 @@ function UpgradeBuildings(upgrade) {
 }
 
 // Näytä kolikoiden popup
-function showCoinPopup(amount, x, y) {
+function showCoinPopup(amount, x, y, isCrit) {
   const coinPopup = document.createElement("span");
   coinPopup.className = "coin-popup";
+  if (isCrit) coinPopup.classList.add("crit");
+
   coinPopup.textContent = `+${amount}`;
   coinPopup.setAttribute("aria-hidden", "true");
   const bounds = gameView.getBoundingClientRect();
@@ -490,12 +489,12 @@ function showCoinPopup(amount, x, y) {
   gameView.appendChild(coinPopup);
 }
 // Lisää kolikoita ja näytä popup
-function earnCoins(amount, x, y) {
+function earnCoins(amount, x, y, isCrit = false) {
   const adjustedAmount = Math.round(amount * getIncomeMultiplier() * 100) / 100;
   coins = Math.round((coins + adjustedAmount) * 100) / 100;
   saveGameState();
   draw();
-  showCoinPopup(adjustedAmount, x, y);
+  showCoinPopup(adjustedAmount, x, y, isCrit);
 }
 
 
@@ -768,7 +767,8 @@ function collectWeakPointAtPosition(position, clientX, clientY) {
 
     weakPoints.splice(index, 1);
     window.clearTimeout(point.expirationTimer);
-    earnCoins(getWeakPointReward(), clientX, clientY);
+    const reward = getWeakPointReward();
+    earnCoins(reward.amount, clientX, clientY, reward.isCrit);
     return true;
   }
   return false;
@@ -790,7 +790,8 @@ function startAutoClicker() {
     const bounds = canvas.getBoundingClientRect();
     const x = bounds.left + coinCenterX * bounds.width / canvas.width;
     const y = bounds.top + coinCenterY * bounds.height / canvas.height;
-    earnCoins(getCoinsForClicks(autoClickerCount), x, y);
+    const reward = getCoinsForClicks(autoClickerCount);
+    earnCoins(reward.amount, x, y, reward.isCrit);
   }, 1000);
 }
 
@@ -889,9 +890,12 @@ canvas.addEventListener("click", (event) => {
   if (collectWeakPointAtPosition(position, event.clientX, event.clientY)) return;
 
   if (isOverSymbol(event)) {
-    earnCoins(getCoinsForClicks(1), event.clientX, event.clientY);
+    const reward = getCoinsForClicks(1);
+    earnCoins(reward.amount, event.clientX, event.clientY, reward.isCrit);
   }
-});
+})
+
+
 
 
 

@@ -210,3 +210,5 @@ h1 {
     animation-duration: 1s;
   }
 }
+
+.coin-popup.crit { color: red; }
