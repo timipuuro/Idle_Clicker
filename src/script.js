@@ -997,13 +997,14 @@ document.getElementById("resetButton").addEventListener("click", () => {
   boughtUpgrades.weakPoints = 0;
   boughtUpgrades.KiehkuraPoints = 0;
   upgradeSquares.length = 0;
+  
   saveGameState();
   draw();
 
 });
 
 
-
+animateUpgradeBuildings();
 startAutoClicker();
 startWeakPointSpawner();
 if (KiehkuraPointsCount > 0) {
