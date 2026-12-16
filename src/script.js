@@ -19,6 +19,10 @@ const CoinImage = new Image();
 CoinImage.src = "../textures/Patsas.png";
 const moreclickvalueImage = new Image();
 moreclickvalueImage.src = "../textures/Torni.png";
+const weakPointImage = new Image();
+weakPointImage.src = "../textures/puu.png";
+const weakPointImage2 = new Image();
+weakPointImage2.src = "../textures/kukka.png";
 
 let coins = 0;
 let autoClickerCost = 45;
@@ -50,10 +54,15 @@ const boughtUpgrades = {
   "weakPoints": 0,
   "KiehkuraPoints": 0
 };
-const upgradeSquareSize = 80;
-const weakPointRadius = 22.5;
+const upgradeSquareSize = 100;
+const weakPointRadius = 45;
 const weakPointLifetime = 3000;
 const weakPointSpawnInterval = 5000;
+const weakPointSpriteFrameCount = 16;
+const weakPointSpriteFrameDuration = 150;
+const weakPointSpriteCropSize = 140;
+const weakPointSpriteCropOffsetX = 305;
+const weakPointSpriteCropOffsetY = 292;
 const upgradeSquareColors = {
   "autoClicker": "#54d6ff",
   "moreClickValue": "#ff6bd6",
@@ -79,6 +88,7 @@ const autoClickerDrawHeight = 58;
 let autoClickerFrameIndex = 0;
 let lastAutoClickerFrameAt = null;
 const moreclickvalueImageCrop = { x: 159, y: 260, width: 200, height: 190 };
+const weakPointImageCrop = { x: 0, y: 0, width: 200, height: 200 };
 
 // Luo satunnaisen aloituskehyksen CritLantern-animaatiolle
 function createCritLanternAnimation(upgrade) {
@@ -371,22 +381,53 @@ function draw() {
         context.fillStyle = square.color;
         context.fillRect(square.x, y, upgradeSquareSize, upgradeSquareSize);
       }
+    } else if (square.upgrade === "weakPoints" &&
+        weakPointImage.complete && weakPointImage.naturalWidth > 0) {
+      const weakPointImageSize = coinRadius;
+      const weakPointImageX = Math.max(
+        0,
+        Math.min(
+          square.x + (upgradeSquareSize - weakPointImageSize) / 1.5,
+          getGameAreaWidth() - weakPointImageSize
+        )
+      );
+      const weakPointImageY = Math.max(
+        0,
+        Math.min(
+          y + (upgradeSquareSize - weakPointImageSize) / 1.5,
+          canvas.height - weakPointImageSize
+        )
+      );
+      context.drawImage(
+        weakPointImage,
+        weakPointImageX,
+        weakPointImageY,
+        weakPointImageSize,
+        weakPointImageSize
+      );
     } else {
       context.fillStyle = square.color;
-      context.fillRect(square.x, y, upgradeSquareSize, upgradeSquareSize);
+      context.fillRect(square.x, y, weakPointImageCrop.width, weakPointImageCrop.height);
     }
 
   }
 
 // Piirrä Weak Pointit
   for (const point of weakPoints) {
-    context.beginPath();
-    context.arc(point.x, point.y, weakPointRadius, 0, Math.PI * 2);
-    context.fillStyle = upgradeSquareColors.weakPoints;
-    context.fill();
-    context.lineWidth = 3;
-    context.strokeStyle = "#ffffff";
-    context.stroke();
+    if (weakPointImage2.complete && weakPointImage2.naturalWidth > 0) {
+      const frameWidth = weakPointImage2.naturalWidth / weakPointSpriteFrameCount;
+      context.drawImage(
+        weakPointImage2,
+        point.frameIndex * frameWidth + weakPointSpriteCropOffsetX,
+        weakPointSpriteCropOffsetY,
+        weakPointSpriteCropSize,
+        weakPointSpriteCropSize,
+        point.x - weakPointRadius,
+        point.y - weakPointRadius,
+        weakPointRadius * 2,
+        weakPointRadius * 2
+      );
+    }
   }
 // Piirrä Kiehkura-pisteet ja yhdistä ne viivalla
   for (const kiehkura of kiehkuras) {
@@ -432,6 +473,17 @@ moreclickvalueImage.addEventListener("load", draw);
 moreclickvalueImage.addEventListener("error", () => {
   console.error("Could not load the more click value image.");
 });
+weakPointImage.addEventListener("load", draw);
+weakPointImage.addEventListener("error", () => {
+  console.error("Could not load the weak point upgrade image.");
+});
+weakPointImage2.addEventListener("load", () => {
+  draw();
+  animateUpgradeBuildings();
+});
+weakPointImage2.addEventListener("error", () => {
+  console.error("Could not load the weak point image.");
+});
 
 
 
@@ -443,7 +495,9 @@ function animateUpgradeBuildings() {
   const animate = (timestamp) => {
     const hasAutoClickers = upgradeSquares.some((square) => square.upgrade === "autoClicker");
     const hasCritLanterns = upgradeSquares.some((square) => square.upgrade === "crit");
-    if (!hasAutoClickers && !hasCritLanterns) {
+    const hasWeakPoints = weakPoints.length > 0 &&
+      weakPointImage2.complete && weakPointImage2.naturalWidth > 0;
+    if (!hasAutoClickers && !hasCritLanterns && !hasWeakPoints) {
       animatedBuildingFrame = null;
       autoClickerFrameIndex = 0;
       lastAutoClickerFrameAt = null;
@@ -474,6 +528,18 @@ function animateUpgradeBuildings() {
         } else if (timestamp - square.lastCritLanternFrameAt >= square.critFrameDuration) {
           square.critFrameIndex = (square.critFrameIndex + 1) % critLanternFrameCount;
           square.lastCritLanternFrameAt = timestamp;
+          shouldDraw = true;
+        }
+      }
+    }
+
+    if (hasWeakPoints) {
+      for (const point of weakPoints) {
+        if (point.lastFrameAt === null) {
+          point.lastFrameAt = timestamp;
+        } else if (timestamp - point.lastFrameAt >= weakPointSpriteFrameDuration) {
+          point.frameIndex = (point.frameIndex + 1) % weakPointSpriteFrameCount;
+          point.lastFrameAt = timestamp;
           shouldDraw = true;
         }
       }
@@ -537,6 +603,8 @@ function earnCoins(amount, x, y) {
     const point = {
       x: weakPointRadius + Math.random() * (gameAreaWidth - weakPointRadius * 2),
       y: minY + Math.random() * (maxY - minY),
+      frameIndex: 0,
+      lastFrameAt: null,
       expirationTimer: null,
     };
     point.expirationTimer = window.setTimeout(() => {
@@ -547,6 +615,7 @@ function earnCoins(amount, x, y) {
       draw();
     }, weakPointLifetime);
     weakPoints.push(point);
+    animateUpgradeBuildings();
   }
 // Käynnistä Weak Points -spawnin ajastin, jos se ei ole jo käynnissä
 function startWeakPointSpawner() {
