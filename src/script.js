@@ -88,7 +88,6 @@ const autoClickerDrawHeight = 58;
 let autoClickerFrameIndex = 0;
 let lastAutoClickerFrameAt = null;
 const moreclickvalueImageCrop = { x: 159, y: 260, width: 200, height: 190 };
-const weakPointImageCrop = { x: 0, y: 0, width: 200, height: 200 };
 
 // Luo satunnaisen aloituskehyksen CritLantern-animaatiolle
 function createCritLanternAnimation(upgrade) {
@@ -113,10 +112,38 @@ function getIncomeMultiplier() {
 }
 // Laske pelialueen leveys, joka on käytettävissä päivitysneliöille
 function getGameAreaWidth() {
-  const panelWidth = canvas.width <= 700
-    ? Math.max(0, canvas.width - 160)
-    : Math.max(230, Math.min(340, canvas.width * 0.32 - 24));
-  return Math.max(upgradeSquareSize, canvas.width - panelWidth - 24);
+  const isMobile = canvas.width <= 700;
+  const panelWidth = isMobile
+    ? Math.min(300, Math.max(0, canvas.width - 160))
+    : Math.max(230, Math.min(400, canvas.width * 0.32 - 24));
+  const panelRight = isMobile ? 12 : 24;
+  const panelSafeRight = canvas.width - panelWidth - panelRight - 16;
+  const coinSafeRight = coinCenterX - coinRadius - 16;
+  return Math.max(0, Math.floor(Math.min(panelSafeRight, coinSafeRight)));
+}
+
+function getUpgradeBounds(square) {
+  const squareY = canvas.height - upgradeSquareSize;
+  if (square.upgrade === "crit") {
+    const size = upgradeSquareSize + 12;
+    return {
+      x: square.x - (size - upgradeSquareSize) / 2,
+      y: squareY - (size - upgradeSquareSize),
+      width: size,
+      height: size
+    };
+  }
+
+  return {
+    x: square.x,
+    y: squareY,
+    width: upgradeSquareSize,
+    height: upgradeSquareSize
+  };
+}
+
+function getUpgradeAreaTop() {
+  return canvas.height - upgradeSquareSize - 12;
 }
 // Muuta pelialueen kokoa ja päivitä kolikoiden symbolin sijainti
 function resizeCanvas() {
@@ -124,9 +151,21 @@ function resizeCanvas() {
   canvas.width = Math.max(1, Math.round(bounds.width));
   canvas.height = Math.max(1, Math.round(bounds.height));
   context.imageSmoothingEnabled = false;
-  coinRadius = Math.min(180, canvas.width * 0.18, canvas.height * 0.3);
+  coinRadius = Math.min(
+    180,
+    canvas.width * 0.18,
+    canvas.height * 0.3,
+    Math.max(0, canvas.width / 2 - upgradeSquareSize - 16)
+  );
   coinCenterX = canvas.width / 2;
   coinCenterY = canvas.height - coinRadius;
+  for (const square of upgradeSquares) {
+    square.x = Math.min(square.x, Math.max(0, getGameAreaWidth() - upgradeSquareSize));
+  }
+  for (const point of weakPoints) window.clearTimeout(point.expirationTimer);
+  weakPoints.length = 0;
+  for (const kiehkura of kiehkuras) window.clearTimeout(kiehkura.expirationTimer);
+  kiehkuras.length = 0;
   draw();
 }
 // Hae tallennettu arvo ja varmista, että se on kelvollinen numero
@@ -183,7 +222,10 @@ boughtUpgrades.KiehkuraPoints = KiehkuraPointsCount;
           upgrade
         ) {
           upgradeSquares.push({
-            x: square.x,
+            x: Math.min(
+              square.x,
+              Math.max(0, getGameAreaWidth() - upgradeSquareSize)
+            ),
             color: upgradeSquareColors[upgrade],
             upgrade,
             ...createCritLanternAnimation(upgrade)
@@ -330,6 +372,7 @@ function draw() {
 
   for (const square of upgradeSquares) {
     const y = canvas.height - upgradeSquareSize;
+    const bounds = getUpgradeBounds(square);
     if (square.upgrade === "autoClicker") {
       if (autoClickerImage.complete && autoClickerImage.naturalWidth > 0) {
         const frameWidth = autoClickerImage.naturalWidth / autoClickerFrameCount;
@@ -349,7 +392,6 @@ function draw() {
     } else if (square.upgrade === "crit" &&
         critLanternImage.complete && critLanternImage.naturalWidth > 0) {
       const frameWidth = critLanternImage.naturalWidth / critLanternFrameCount;
-      const critLanternSize = upgradeSquareSize + 12;
       context.shadowColor = "rgba(248, 45, 18, 0.9)";
       context.shadowBlur = critLanternGlowFrames[square.critFrameIndex];
       context.drawImage(
@@ -358,10 +400,10 @@ function draw() {
         0,
         frameWidth,
         critLanternImage.naturalHeight,
-        square.x - (critLanternSize - upgradeSquareSize) / 2,
-        y - (critLanternSize - upgradeSquareSize),
-        critLanternSize,
-        critLanternSize
+        bounds.x,
+        bounds.y,
+        bounds.width,
+        bounds.height
       );
       context.shadowBlur = 0;
     } else if (square.upgrade === "moreClickValue") {
@@ -383,31 +425,16 @@ function draw() {
       }
     } else if (square.upgrade === "weakPoints" &&
         weakPointImage.complete && weakPointImage.naturalWidth > 0) {
-      const weakPointImageSize = coinRadius;
-      const weakPointImageX = Math.max(
-        0,
-        Math.min(
-          square.x + (upgradeSquareSize - weakPointImageSize) / 1.5,
-          getGameAreaWidth() - weakPointImageSize
-        )
-      );
-      const weakPointImageY = Math.max(
-        0,
-        Math.min(
-          y + (upgradeSquareSize - weakPointImageSize) / 1.5,
-          canvas.height - weakPointImageSize
-        )
-      );
       context.drawImage(
         weakPointImage,
-        weakPointImageX,
-        weakPointImageY,
-        weakPointImageSize,
-        weakPointImageSize
+        bounds.x,
+        bounds.y,
+        upgradeSquareSize,
+        upgradeSquareSize
       );
     } else {
       context.fillStyle = square.color;
-      context.fillRect(square.x, y, weakPointImageCrop.width, weakPointImageCrop.height);
+      context.fillRect(square.x, y, upgradeSquareSize, upgradeSquareSize);
     }
 
   }
@@ -596,27 +623,49 @@ function earnCoins(amount, x, y) {
 
  // weak points spawnin hallinta //
 // Luo Weak Pointin satunnaiseen sijaintiin
-  function spawnWeakPoint() {
-    const gameAreaWidth = Math.max(weakPointRadius * 2, getGameAreaWidth());
-    const minY = Math.min(96, canvas.height / 4);
-    const maxY = Math.max(minY + weakPointRadius, canvas.height - 110);
-    const point = {
-      x: weakPointRadius + Math.random() * (gameAreaWidth - weakPointRadius * 2),
-      y: minY + Math.random() * (maxY - minY),
-      frameIndex: 0,
-      lastFrameAt: null,
-      expirationTimer: null,
-    };
-    point.expirationTimer = window.setTimeout(() => {
-      const index = weakPoints.indexOf(point);
-      if (index === -1) return;
+function spawnWeakPoint() {
+  const gameAreaWidth = getGameAreaWidth();
+  const minX = weakPointRadius;
+  const maxX = gameAreaWidth - weakPointRadius;
+  const minY = Math.min(96, canvas.height / 4);
+  const maxY = getUpgradeAreaTop() - weakPointRadius - 24;
+  if (maxX < minX || maxY < minY) return;
 
-      weakPoints.splice(index, 1);
-      draw();
-    }, weakPointLifetime);
-    weakPoints.push(point);
-    animateUpgradeBuildings();
+  let point = null;
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const candidate = {
+      x: minX + Math.random() * (maxX - minX),
+      y: minY + Math.random() * (maxY - minY)
+    };
+    const overlapsWeakPoint = weakPoints.some(
+      (existing) => Math.hypot(candidate.x - existing.x, candidate.y - existing.y) <
+        weakPointRadius * 2 + 16
+    );
+    const overlapsKiehkura = kiehkuras.some((kiehkura) =>
+      kiehkura.points.some((existing) =>
+        Math.hypot(candidate.x - existing.x, candidate.y - existing.y) <
+          weakPointRadius + kiehkuraRadius + 16
+      )
+    );
+    if (!overlapsWeakPoint && !overlapsKiehkura) {
+      point = candidate;
+      break;
+    }
   }
+  if (point === null) return;
+
+  point.frameIndex = 0;
+  point.lastFrameAt = null;
+  point.expirationTimer = window.setTimeout(() => {
+    const index = weakPoints.indexOf(point);
+    if (index === -1) return;
+
+    weakPoints.splice(index, 1);
+    draw();
+  }, weakPointLifetime);
+  weakPoints.push(point);
+  animateUpgradeBuildings();
+}
 // Käynnistä Weak Points -spawnin ajastin, jos se ei ole jo käynnissä
 function startWeakPointSpawner() {
   if (weakPointSpawnTimer !== null) return;
@@ -653,13 +702,19 @@ function removeKiehkura(kiehkura) {
 // Luo kuuden pallon ketjun pelialueelle.
 function spawnKiehkura() {
   if (KiehkuraPointsCount < 5 && kiehkuras.length >= 1) return;
-  const gameAreaWidth = Math.max(kiehkuraRadius * 2, getGameAreaWidth());
+  const gameAreaWidth = getGameAreaWidth();
   const minX = kiehkuraRadius;
-  const maxX = Math.max(minX, gameAreaWidth - kiehkuraRadius);
+  const maxX = gameAreaWidth - kiehkuraRadius;
   const minY = Math.min(canvas.height / 2, Math.max(kiehkuraRadius + 12, 96));
-  const maxY = Math.max(minY, canvas.height - kiehkuraRadius - 110);
+  const maxY = getUpgradeAreaTop() - kiehkuraRadius - 24;
+  if (maxX < minX || maxY < minY) {
+    console.warn("No room to spawn a non-overlapping Kiehkura.");
+    return;
+  }
   const pointDistance = kiehkuraRadius * 2 + 4;
   const minimumDistanceSquared = pointDistance * pointDistance - 0.000001;
+  const weakPointDistance = kiehkuraRadius + weakPointRadius + 16;
+  const weakPointDistanceSquared = weakPointDistance * weakPointDistance;
   const occupiedPoints = [];
   for (const existingKiehkura of kiehkuras) {
     for (const point of existingKiehkura.points) occupiedPoints.push(point);
@@ -672,6 +727,11 @@ function spawnKiehkura() {
       const deltaX = candidate.x - point.x;
       const deltaY = candidate.y - point.y;
       if (deltaX * deltaX + deltaY * deltaY < minimumDistanceSquared) return false;
+    }
+    for (const weakPoint of weakPoints) {
+      const deltaX = candidate.x - weakPoint.x;
+      const deltaY = candidate.y - weakPoint.y;
+      if (deltaX * deltaX + deltaY * deltaY < weakPointDistanceSquared) return false;
     }
     for (const point of points) {
       const deltaX = candidate.x - point.x;
