@@ -55,6 +55,9 @@ const boughtUpgrades = {
   "KiehkuraPoints": 0
 };
 const upgradeSquareSize = 100;
+const weakPointUpgradeImageSize = 150;
+const foregroundHeightRatio = 0.2;
+const foregroundGroundYRatio = 136.23 / 144;
 const weakPointRadius = 45;
 const weakPointLifetime = 3000;
 const weakPointSpawnInterval = 5000;
@@ -123,12 +126,27 @@ function getGameAreaWidth() {
 }
 
 function getUpgradeBounds(square) {
-  const squareY = canvas.height - upgradeSquareSize;
+  const groundY = getUpgradeGroundY();
+  const squareY = groundY - upgradeSquareSize;
   if (square.upgrade === "crit") {
     const size = upgradeSquareSize + 12;
     return {
       x: square.x - (size - upgradeSquareSize) / 2,
       y: squareY - (size - upgradeSquareSize),
+      width: size,
+      height: size
+    };
+  }
+
+  if (square.upgrade === "weakPoints") {
+    const size = Math.min(weakPointUpgradeImageSize, getGameAreaWidth());
+    const x = Math.max(0, Math.min(
+      square.x - (size - upgradeSquareSize) / 2,
+      getGameAreaWidth() - size
+    ));
+    return {
+      x,
+      y: groundY - size,
       width: size,
       height: size
     };
@@ -142,8 +160,19 @@ function getUpgradeBounds(square) {
   };
 }
 
+function getUpgradeGroundY() {
+  const foregroundHeight = canvas.height * foregroundHeightRatio;
+  return Math.round(
+    canvas.height - foregroundHeight * (1 - foregroundGroundYRatio)
+  );
+}
+
 function getUpgradeAreaTop() {
-  return canvas.height - upgradeSquareSize - 12;
+  const reservedHeight = Math.max(
+    upgradeSquareSize + 12,
+    Math.min(weakPointUpgradeImageSize, getGameAreaWidth())
+  );
+  return getUpgradeGroundY() - reservedHeight;
 }
 // Muuta pelialueen kokoa ja päivitä kolikoiden symbolin sijainti
 function resizeCanvas() {
@@ -371,7 +400,7 @@ function draw() {
 // Piirrä ostetut päivitykset
 
   for (const square of upgradeSquares) {
-    const y = canvas.height - upgradeSquareSize;
+    const y = getUpgradeGroundY() - upgradeSquareSize;
     const bounds = getUpgradeBounds(square);
     if (square.upgrade === "autoClicker") {
       if (autoClickerImage.complete && autoClickerImage.naturalWidth > 0) {
@@ -429,8 +458,8 @@ function draw() {
         weakPointImage,
         bounds.x,
         bounds.y,
-        upgradeSquareSize,
-        upgradeSquareSize
+        bounds.width,
+        bounds.height
       );
     } else {
       context.fillStyle = square.color;
