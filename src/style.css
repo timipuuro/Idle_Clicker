@@ -50,6 +50,10 @@ main,
   outline-offset: -6px;
 }
 
+#gameCanvas.dragging {
+  cursor: grabbing;
+}
+
 h1 {
   position: absolute;
   top: 24px;
