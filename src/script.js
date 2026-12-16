@@ -71,8 +71,6 @@ const critLanternFrameCount = 7;
 const critLanternFrameDuration = 200; // millisekunteina
 const critLanternGlowFrames = [20, 23, 19, 22, 18, 24, 20];
 let animatedBuildingFrame = null;
-let critLanternFrameIndex = 0;
-let lastCritLanternFrameAt = null;
 const autoClickerFrameCount = 12;
 const autoClickerFrameDuration = 150;
 const autoClickerImageCrop = { x: 208, y: 440, width: 200, height: 160 };
@@ -82,23 +80,35 @@ let autoClickerFrameIndex = 0;
 let lastAutoClickerFrameAt = null;
 const moreclickvalueImageCrop = { x: 159, y: 260, width: 200, height: 190 };
 
+// Luo satunnaisen aloituskehyksen CritLantern-animaatiolle
+function createCritLanternAnimation(upgrade) {
+  if (upgrade !== "crit") return {};
 
-// Määritä kolikoiden symbolin sijainti ja säde
-const coinRadius = 116;
-const coinCenterX = canvas.width - coinRadius - 28;
-const coinCenterY = canvas.height - coinRadius - 28;
-
-function getIncomeMultiplier() {
-  return Date.now() < moneyBonusUntil ? 1.25 : 1;
+  return {
+    critFrameIndex: Math.floor(Math.random() * critLanternFrameCount),
+    critFrameDuration: critLanternFrameDuration + Math.floor(Math.random() * 161),
+    lastCritLanternFrameAt: null
+  };
 }
 
+// Määritä kolikoiden symbolin sijainti ja säde
+let coinRadius = 116;
+let coinCenterX = canvas.width - coinRadius - 28;
+let coinCenterY = canvas.height - coinRadius - 28;
+
+function getIncomeMultiplier() {
+  return Date.now() < moneyBonusUntil
+    ? (KiehkuraPointsCount >= 5 ? 1.40 : 1.25)
+    : 1;
+}
+// Laske pelialueen leveys, joka on käytettävissä päivitysneliöille
 function getGameAreaWidth() {
   const panelWidth = canvas.width <= 700
     ? Math.max(0, canvas.width - 160)
     : Math.max(230, Math.min(340, canvas.width * 0.32 - 24));
   return Math.max(upgradeSquareSize, canvas.width - panelWidth - 24);
 }
-
+// Muuta pelialueen kokoa ja päivitä kolikoiden symbolin sijainti
 function resizeCanvas() {
   const bounds = canvas.getBoundingClientRect();
   canvas.width = Math.max(1, Math.round(bounds.width));
@@ -108,6 +118,8 @@ function resizeCanvas() {
   coinCenterX = canvas.width / 2;
   coinCenterY = canvas.height - coinRadius;
   draw();
+}
+// Hae tallennettu arvo ja varmista, että se on kelvollinen numero
 function getSavedNumber(savedGame, key, fallback) {
   const value = savedGame[key];
   return typeof value === "number" && Number.isFinite(value) && value >= 0
@@ -163,7 +175,8 @@ boughtUpgrades.KiehkuraPoints = KiehkuraPointsCount;
           upgradeSquares.push({
             x: square.x,
             color: upgradeSquareColors[upgrade],
-            upgrade
+            upgrade,
+            ...createCritLanternAnimation(upgrade)
           });
         }
       }
@@ -172,12 +185,18 @@ boughtUpgrades.KiehkuraPoints = KiehkuraPointsCount;
         autoClicker: autoClickerCount,
         moreClickValue: moreClickValuePurchases,
         crit: critCount,
-        weakPoints: weakPointsCount
+        weakPoints: weakPointsCount,
+        KiehkuraPoints: KiehkuraPointsCount
       };
       for (const [upgrade, count] of Object.entries(savedCounts)) {
         for (let index = 0; index < count; index++) {
           const x = Math.floor(Math.random() * (getGameAreaWidth() - upgradeSquareSize + 1));
-          upgradeSquares.push({ x, color: upgradeSquareColors[upgrade], upgrade });
+          upgradeSquares.push({
+            x,
+            color: upgradeSquareColors[upgrade],
+            upgrade,
+            ...createCritLanternAnimation(upgrade)
+          });
         }
       }
     }
@@ -210,6 +229,8 @@ function saveGameState() {
   }
 }
 
+resizeCanvas();
+window.addEventListener("resize", resizeCanvas);
 loadGameState();
 
 
@@ -267,13 +288,10 @@ function getCanvasPosition(event) {
 function updateStatus() {
   coinCountElement.textContent = String(Number(coins.toFixed(2)));
   const bonusTimeLeft = Math.max(0, moneyBonusUntil - Date.now());
+  const bonusPercent = KiehkuraPointsCount >= 5 ? 40 : 25;
   moneyBonusStatus.textContent = bonusTimeLeft > 0
-    ? `(+25% raha: ${(bonusTimeLeft / 1000).toFixed(1)} s)`
+    ? `(+${bonusPercent}% raha: ${(bonusTimeLeft / 1000).toFixed(1)} s)`
     : "";
-    const bonusPercent = KiehkuraPointsCount >= 5 ? 40 : 25;
-moneyBonusStatus.textContent = bonusTimeLeft > 0
-  ? `(+${bonusPercent}% raha: ${(bonusTimeLeft / 1000).toFixed(1)} s)`
-  : "";
 }
 // Piirrä pelialueen sisältö
 function draw() {
@@ -323,10 +341,10 @@ function draw() {
       const frameWidth = critLanternImage.naturalWidth / critLanternFrameCount;
       const critLanternSize = upgradeSquareSize + 12;
       context.shadowColor = "rgba(248, 45, 18, 0.9)";
-      context.shadowBlur = critLanternGlowFrames[critLanternFrameIndex];
+      context.shadowBlur = critLanternGlowFrames[square.critFrameIndex];
       context.drawImage(
         critLanternImage,
-        critLanternFrameIndex * frameWidth,
+        square.critFrameIndex * frameWidth,
         0,
         frameWidth,
         critLanternImage.naturalHeight,
@@ -429,8 +447,6 @@ function animateUpgradeBuildings() {
       animatedBuildingFrame = null;
       autoClickerFrameIndex = 0;
       lastAutoClickerFrameAt = null;
-      critLanternFrameIndex = 0;
-      lastCritLanternFrameAt = null;
       return;
     }
 
@@ -450,12 +466,16 @@ function animateUpgradeBuildings() {
     }
 
     if (hasCritLanterns) {
-      if (lastCritLanternFrameAt === null) {
-        lastCritLanternFrameAt = timestamp;
-      } else if (timestamp - lastCritLanternFrameAt >= critLanternFrameDuration) {
-        critLanternFrameIndex = (critLanternFrameIndex + 1) % critLanternFrameCount;
-        lastCritLanternFrameAt = timestamp;
-        shouldDraw = true;
+      for (const square of upgradeSquares) {
+        if (square.upgrade !== "crit") continue;
+
+        if (square.lastCritLanternFrameAt === null) {
+          square.lastCritLanternFrameAt = timestamp;
+        } else if (timestamp - square.lastCritLanternFrameAt >= square.critFrameDuration) {
+          square.critFrameIndex = (square.critFrameIndex + 1) % critLanternFrameCount;
+          square.lastCritLanternFrameAt = timestamp;
+          shouldDraw = true;
+        }
       }
     }
 
@@ -474,7 +494,12 @@ function UpgradeBuildings(upgrade) {
   boughtUpgrades[upgrade]++;
   const gameAreaWidth = Math.floor(getGameAreaWidth());
   const x = Math.floor(Math.random() * (gameAreaWidth - upgradeSquareSize + 1));
-  upgradeSquares.push({ x, color, upgrade });
+  upgradeSquares.push({
+    x,
+    color,
+    upgrade,
+    ...createCritLanternAnimation(upgrade)
+  });
   if (upgrade === "autoClicker" || upgrade === "crit") animateUpgradeBuildings();
 }
 
@@ -546,20 +571,6 @@ function clearWeakPoints() {
   }
   weakPoints.length = 0;
 }
-
-function getCanvasPosition(event) {
-  const rect = canvas.getBoundingClientRect();
-  if (rect.width === 0 || rect.height === 0) return null;
-
-  return {
-    x: (event.clientX - rect.left) * canvas.width / rect.width,
-    y: (event.clientY - rect.top) * canvas.height / rect.height,
-  };
-}
-
-
-
-
 
 function removeKiehkura(kiehkura) {
   const index = kiehkuras.indexOf(kiehkura);
@@ -689,12 +700,6 @@ function clearKiehkuras() {
     window.clearTimeout(kiehkura.expirationTimer);
   }
   kiehkuras.length = 0;
-}
-
-function getIncomeMultiplier() {
-  return Date.now() < moneyBonusUntil
-    ? (KiehkuraPointsCount >= 5 ? 1.40 : 1.25)
-    : 1;
 }
 
 function activateMoneyBonus() {
