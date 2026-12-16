@@ -84,15 +84,18 @@ h1 {
   z-index: 2;
   top: 50%;
   right: 24px;
-  width: min(340px, calc(32vw - 24px));
+  width: min(400px, calc(32vw - 24px));
   min-width: 230px;
   max-height: max(120px, calc(100dvh - 180px));
-  padding: 16px;
+  padding: 36px;
   overflow-y: auto;
   transform: translateY(-50%);
-  border: 2px solid rgba(255, 255, 255, .2);
-  border-radius: 12px;
-  background: rgba(15, 5, 39, .94);
+  background-color: #FFBF00;
+  background-image: url("../textures/tausta.png");
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  image-rendering: pixelated;
   box-shadow: 0 8px 32px rgba(0, 0, 0, .45);
 }
 
@@ -118,24 +121,47 @@ h1 {
   line-height: 1.6;
 }
 
-#Popup button,
-#settingsPanel button,
-#extras,
+
 .gameControls button {
-  min-height: 48px;
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: #681b42;
+  min-height: 24px;
+  padding: 8px 10px;
+  border-radius: 4px;
+   background-color: #FFBF00;
+  background-image: url("../textures/tausta.png");
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  image-rendering: pixelated;
   color: #fff;
   font: inherit;
   font-size: 12px;
   line-height: 1.5;
   cursor: pointer;
 }
-
+#Popup button,
+#settingsPanel button{
+  min-height: 10px;
+  padding: 4px 8px;
+  border-radius: 4px;
+   background-color: #720000;
+  image-rendering: pixelated;
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+  cursor: pointer;
+}
 #Popup button {
   flex: 0 0 auto;
 }
+
+#Popup button,
+#settingsPanel button {
+  width: 75%;
+  margin-left: auto;
+  margin-right: auto;
+}
+
 #extras button,
 #settingsPanel button {
   flex: 0 0 auto;
@@ -149,7 +175,7 @@ h1 {
 #settingsPanel button:hover,
 #extras button:hover,
 .gameControls button:hover {
-  background: #872658;
+  background: #720000;
 }
 
 #Popup button:focus-visible,
