@@ -15,8 +15,12 @@ const autoClickerImage = new Image();
 autoClickerImage.src = "../textures/Mauno.png";
 const critLanternImage = new Image();
 const CoinImage = new Image();
-CoinImage.src = "../textures/Patsas.png";
-critLanternImage.src = "../textures/CritLanter.png";
+CoinImage.src = "../textures/patsas.png";
+critLanternImage.src = "../textures/CritLantern.png";
+
+
+
+
 const moreclickvalueImage = new Image();
 moreclickvalueImage.src = "../textures/Torni.png";
 
@@ -27,6 +31,7 @@ let moreClickValueCost = 45;
 let moreClickValuePurchases = 0;
 let critCount = 0;
 let critCost = 100;
+
 let weakPointsCost = 400;
 let weakPointsCount = 0;
 let KiehkuraPointsCost = 1000;
@@ -69,9 +74,9 @@ const weakPoints = [];
 const kiehkuras = [];
 const kiehkuraRadius = 25.5;
 const kiehkuraPointCount = 6;
-const critLanternFrameCount = 6;
+const critLanternFrameCount = 7;
 const critLanternFrameDuration = 150;
-const critLanternGlowFrames = [20, 23, 19, 22, 18, 24];
+const critLanternGlowFrames = [20, 23, 19, 22, 18, 24, 20];
 let animatedBuildingFrame = null;
 let critLanternFrameIndex = 0;
 let lastCritLanternFrameAt = null;
@@ -909,6 +914,7 @@ autoClickerButton.addEventListener("click", () => {
   autoClickerCount++;
   UpgradeBuildings("autoClicker");
   autoClickerCost *= 3;
+  
   saveGameState();
   startAutoClicker();
 });
@@ -1012,3 +1018,88 @@ if (KiehkuraPointsCount > 0) {
   startKiehkuraSpawner();
 }
 draw();
+
+
+
+let draggedTower = null;
+let towerOffsetX = 0;
+let towerOffsetY = 0;
+
+function getTowerAtPosition(position) {
+  for (let index = upgradeSquares.length - 1; index >= 0; index--) {
+    const square = upgradeSquares[index];
+
+    if (square.upgrade !== "moreClickValue") continue;
+
+    const y = canvas.height - upgradeSquareSize;
+
+    if (
+      position.x >= square.x &&
+      position.x <= square.x + upgradeSquareSize &&
+      position.y >= y &&
+      position.y <= y + upgradeSquareSize
+    ) {
+      return square;
+    }
+  }
+
+  return null;
+}
+
+canvas.addEventListener("pointerdown", (event) => {
+  const position = getCanvasPosition(event);
+  const tower = getTowerAtPosition(position);
+
+  if (!tower) return;
+
+  draggedTower = tower;
+  towerOffsetX = position.x - tower.x;
+  towerOffsetY = position.y - (canvas.height - upgradeSquareSize);
+
+  canvas.setPointerCapture(event.pointerId);
+});
+
+canvas.addEventListener("pointermove", (event) => {
+  if (!draggedTower) return;
+
+  const position = getCanvasPosition(event);
+
+  let x = position.x - towerOffsetX;
+  let y = position.y - towerOffsetY;
+
+  x = Math.max(0, Math.min(canvas.width - upgradeSquareSize, x));
+  y = Math.max(0, Math.min(canvas.height - upgradeSquareSize, y));
+
+  draggedTower.x = x;
+  draggedTower.y = y;
+  draggedTower.hasCustomPosition = true;
+
+  draw();
+});
+
+canvas.addEventListener("pointerup", () => {
+  if (!draggedTower) return;
+
+  saveGameState();
+  draggedTower = null;
+});
+const y = Number.isFinite(square.y)
+  ? square.y
+  : canvas.height - upgradeSquareSize;
+
+context.drawImage(
+  moreclickvalueImage,
+  moreclickvalueImageCrop.x,
+  moreclickvalueImageCrop.y,
+  moreclickvalueImageCrop.width,
+  moreclickvalueImageCrop.height,
+  square.x,
+  y,
+  upgradeSquareSize,
+  upgradeSquareSize
+);
+upgradeSquares: upgradeSquares.map(({ x, y, upgrade }) => ({
+  x,
+  y,
+  upgrade
+}))
