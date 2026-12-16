@@ -4,7 +4,7 @@
   color-scheme: dark;
   font-family: "Press Start 2P", monospace;
   color: #fff;
-  background: #070313;
+  background: #03193F;
 }
 
 * {
@@ -30,7 +30,7 @@ main,
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  background: linear-gradient(135deg, #05011b, #13000e, #070313);
+  background: #03193F;
 }
 
 #gameCanvas {
@@ -40,7 +40,7 @@ main,
   display: block;
   width: 100%;
   height: 100%;
-  background: #1f0153;
+  background: #03193F;
   cursor: pointer;
   image-rendering: pixelated;
 }
