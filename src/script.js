@@ -114,7 +114,7 @@ function resizeCanvas() {
   canvas.width = Math.max(1, Math.round(bounds.width));
   canvas.height = Math.max(1, Math.round(bounds.height));
   context.imageSmoothingEnabled = false;
-  coinRadius = Math.min(180, canvas.width * 0.18, canvas.height * 0.3);
+  coinRadius = Math.min(240, canvas.width * 0.24, canvas.height * 0.36);
   coinCenterX = canvas.width / 2;
   coinCenterY = canvas.height - coinRadius;
   draw();
