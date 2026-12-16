@@ -88,6 +88,7 @@ const autoClickerDrawHeight = 58;
 let autoClickerFrameIndex = 0;
 let lastAutoClickerFrameAt = null;
 const moreclickvalueImageCrop = { x: 159, y: 260, width: 200, height: 190 };
+const weakPointImageCrop = { x: 0, y: 0, width: 200, height: 200 };
 
 // Luo satunnaisen aloituskehyksen CritLantern-animaatiolle
 function createCritLanternAnimation(upgrade) {
@@ -382,10 +383,31 @@ function draw() {
       }
     } else if (square.upgrade === "weakPoints" &&
         weakPointImage.complete && weakPointImage.naturalWidth > 0) {
-      context.drawImage(weakPointImage, square.x, y, upgradeSquareSize, upgradeSquareSize);
+      const weakPointImageSize = coinRadius;
+      const weakPointImageX = Math.max(
+        0,
+        Math.min(
+          square.x + (upgradeSquareSize - weakPointImageSize) / 1.5,
+          getGameAreaWidth() - weakPointImageSize
+        )
+      );
+      const weakPointImageY = Math.max(
+        0,
+        Math.min(
+          y + (upgradeSquareSize - weakPointImageSize) / 1.5,
+          canvas.height - weakPointImageSize
+        )
+      );
+      context.drawImage(
+        weakPointImage,
+        weakPointImageX,
+        weakPointImageY,
+        weakPointImageSize,
+        weakPointImageSize
+      );
     } else {
       context.fillStyle = square.color;
-      context.fillRect(square.x, y, upgradeSquareSize, upgradeSquareSize);
+      context.fillRect(square.x, y, weakPointImageCrop.width, weakPointImageCrop.height);
     }
 
   }
