@@ -48,6 +48,10 @@ main,
 
 }
 
+.coin-popup.crit {
+  color: #ff0000;
+}
+
 #gameCanvas {
   position: absolute;
   z-index: -1;

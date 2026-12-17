@@ -274,6 +274,7 @@ function getCoinsForClicks(clickCount) {
   const critChance = getCritChance();
   let earnings = 0;
   let critCountForClicks = 0;
+  isCrit: critCountForClicks > 0;
 
   for (let click = 0; click < clickCount; click++) {
     const isCrit = Math.random() < critChance;
@@ -910,7 +911,11 @@ function startAutoClicker() {
     const x = bounds.left + coinCenterX * bounds.width / canvas.width;
     const y = bounds.top + coinCenterY * bounds.height / canvas.height;
     const result = getCoinsForClicks(autoClickerCount);
-    earnCoins(result.amount, x, y, false);
+    earnCoins(result.amount, x, y, result.isCrit);
+    return {
+  amount: earnings,
+  isCrit: critCountForClicks > 0
+};
   }, 1000);
 }
 
