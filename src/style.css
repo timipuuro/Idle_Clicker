@@ -38,7 +38,7 @@ main,
   position: absolute;
   z-index: 1;
   inset: 0;
-  background: url("../textures/Foreground +.png") center bottom / 100% 20% no-repeat;
+  background: url("../textures/ForeGround.png") center bottom / 100% auto no-repeat;
   content: "";
   image-rendering: pixelated;
   pointer-events: none;

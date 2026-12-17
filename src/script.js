@@ -23,6 +23,8 @@ const weakPointImage = new Image();
 weakPointImage.src = "../textures/puu.png";
 const weakPointImage2 = new Image();
 weakPointImage2.src = "../textures/kukka.png";
+const kiehkuraImage = new Image();
+kiehkuraImage.src = "../textures/cater.png";
 
 let coins = 0;
 let autoClickerCost = 45;
@@ -336,6 +338,17 @@ function getCanvasPosition(event) {
 
 
 
+
+
+//piirto//
+
+
+
+
+
+
+
+
 // Piirrä kolikoiden symboli ja päivitä käyttöliittymä
 function updateStatus() {
   coinCountElement.textContent = String(Number(coins.toFixed(2)));
@@ -388,7 +401,7 @@ function draw() {
           autoClickerDrawHeight
         );
       }
-      // Piirrä varjostus auto-clickerille
+      // Piirrä varjostus CritLanternille, jos se on ladattu ja sillä on päivitys
     } else if (square.upgrade === "crit" &&
         critLanternImage.complete && critLanternImage.naturalWidth > 0) {
       const frameWidth = critLanternImage.naturalWidth / critLanternFrameCount;
@@ -432,6 +445,15 @@ function draw() {
         upgradeSquareSize,
         upgradeSquareSize
       );
+    } else if (square.upgrade === "KiehkuraPoints" &&
+        kiehkuraImage.complete && kiehkuraImage.naturalWidth > 0) {
+      context.drawImage(
+        kiehkuraImage,
+        bounds.x,
+        bounds.y,
+        bounds.width,
+        bounds.height
+      );
     } else {
       context.fillStyle = square.color;
       context.fillRect(square.x, y, upgradeSquareSize, upgradeSquareSize);
@@ -456,6 +478,7 @@ function draw() {
       );
     }
   }
+  
 // Piirrä Kiehkura-pisteet ja yhdistä ne viivalla
   for (const kiehkura of kiehkuras) {
     context.beginPath();
@@ -503,6 +526,10 @@ moreclickvalueImage.addEventListener("error", () => {
 weakPointImage.addEventListener("load", draw);
 weakPointImage.addEventListener("error", () => {
   console.error("Could not load the weak point upgrade image.");
+});
+kiehkuraImage.addEventListener("load", draw);
+kiehkuraImage.addEventListener("error", () => {
+  console.error("Could not load the Kiehkura building image.");
 });
 weakPointImage2.addEventListener("load", () => {
   draw();
