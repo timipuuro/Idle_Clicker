@@ -89,7 +89,6 @@ const autoClickerDrawWidth = 72;
 const autoClickerDrawHeight = 58;
 let autoClickerFrameIndex = 0;
 let lastAutoClickerFrameAt = null;
-const moreclickvalueImageCrop = { x: 159, y: 260, width: 200, height: 190 };
 
 // Luo satunnaisen aloituskehyksen CritLantern-animaatiolle
 function createCritLanternAnimation(upgrade) {
@@ -423,14 +422,10 @@ function draw() {
       if (moreclickvalueImage.complete && moreclickvalueImage.naturalWidth > 0) {
         context.drawImage(
           moreclickvalueImage,
-          moreclickvalueImageCrop.x,
-          moreclickvalueImageCrop.y,
-          moreclickvalueImageCrop.width,
-          moreclickvalueImageCrop.height,
-          square.x,
-          y,
-          upgradeSquareSize,
-          upgradeSquareSize
+          bounds.x,
+          bounds.y,
+          bounds.width,
+          bounds.height
         );
       } else {
         context.fillStyle = square.color;
