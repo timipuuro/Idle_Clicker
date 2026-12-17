@@ -59,8 +59,6 @@ const boughtUpgrades = {
 };
 const upgradeSquareSize = 100;
 const weakPointUpgradeImageSize = 150;
-const foregroundHeightRatio = 0.2;
-const foregroundGroundYRatio = 136.23 / 144;
 const weakPointRadius = 45;
 const weakPointLifetime = 3000;
 const weakPointSpawnInterval = 5000;
@@ -178,10 +176,7 @@ function getUpgradeBounds(square) {
 }
 
 function getUpgradeGroundY() {
-  const foregroundHeight = canvas.height * foregroundHeightRatio;
-  return Math.round(
-    canvas.height - foregroundHeight * (1 - foregroundGroundYRatio)
-  );
+  return canvas.height;
 }
 
 function getUpgradeAreaTop() {
