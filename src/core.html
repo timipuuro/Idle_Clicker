@@ -22,8 +22,18 @@
       </section>
 
       <section id="settingsPanel" aria-label="Asetukset ja credits" hidden>
-        <h2>Asetukset / Credits</h2>
-        <p>Idle Clicker</p>
+          <h2>Asetukset / Credits</h2>
+  <p>Idle Clicker</p>
+
+  <label for="playerName">Nimimerkki:</label>
+  <input id="playerName" type="text" maxlength="20">
+<p></p>
+  <button id="saveScoreButton" type="button">
+    Tallenna pisteeni
+  </button>
+
+  <h3>Paikallinen leaderboard</h3>
+  <ol id="leaderboardList"></ol>
          <button id="resetButton" type="button">Nollaa peli</button>
          
       </section>
@@ -34,7 +44,8 @@
       </nav>
     </section>
   </main>
-  <script src="script.js"></script>
+  <script src="api.js"></script>
+<script src="script.js"></script>
   
 </body>
 </html>

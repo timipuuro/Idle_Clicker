@@ -23,6 +23,9 @@ const weakPointImage = new Image();
 weakPointImage.src = "../textures/puu.png";
 const weakPointImage2 = new Image();
 weakPointImage2.src = "../textures/kukka.png";
+const kiehkuraImage = new Image();
+kiehkuraImage.src = "../textures/cater.png";
+
 
 let coins = 0;
 let autoClickerCost = 45;
@@ -44,10 +47,10 @@ let moneyBonusUntil = 0;
 let pointerX = 0;
 let pointerY = 0;
 let pointerDown = false;
-let lastCanvasPointerPosition = null;
 let suppressNextClick = false;
 let draggedUpgradeSquare = null;
 let upgradeDragOffsetX = 0;
+let activeKiehkuraSlider = null;
 
 const boughtUpgrades = {
   "autoClicker": 0,
@@ -57,6 +60,9 @@ const boughtUpgrades = {
   "KiehkuraPoints": 0
 };
 const upgradeSquareSize = 100;
+const weakPointUpgradeImageSize = 150;
+const foregroundHeightRatio = 0.2;
+const foregroundGroundYRatio = 136.23 / 144;
 const weakPointRadius = 45;
 const weakPointLifetime = 3000;
 const weakPointSpawnInterval = 5000;
@@ -78,6 +84,21 @@ const weakPoints = [];
 const kiehkuras = [];
 const kiehkuraRadius = 25.5;
 const kiehkuraPointCount = 6;
+const kiehkuraSliderTrackWidth = 10;
+const kiehkuraBallCanvas = document.createElement("canvas");
+kiehkuraBallCanvas.width = 17;
+kiehkuraBallCanvas.height = 17;
+const kiehkuraBallContext = kiehkuraBallCanvas.getContext("2d");
+kiehkuraBallContext.beginPath();
+kiehkuraBallContext.arc(8.5, 8.5, 8.5, 0, Math.PI * 2);
+kiehkuraBallContext.fillStyle = "#bfeeea";
+kiehkuraBallContext.fill();
+kiehkuraBallContext.lineWidth = 1;
+kiehkuraBallContext.strokeStyle = "#5f5f5f";
+kiehkuraBallContext.stroke();
+const kiehkuraSliderPixelScale = 1 / 3;
+const kiehkuraSliderCanvas = document.createElement("canvas");
+const kiehkuraSliderContext = kiehkuraSliderCanvas.getContext("2d");
 const critLanternFrameCount = 7;
 const critLanternFrameDuration = 200; // millisekunteina
 const critLanternGlowFrames = [20, 23, 19, 22, 18, 24, 20];
@@ -120,6 +141,56 @@ function getGameAreaWidth() {
     : Math.max(230, Math.min(340, canvas.width * 0.32 - 24));
   return Math.max(upgradeSquareSize, canvas.width - panelWidth - 24);
 }
+
+function getUpgradeBounds(square) {
+  const groundY = getUpgradeGroundY();
+  const squareY = groundY - upgradeSquareSize;
+  if (square.upgrade === "crit") {
+    const size = upgradeSquareSize + 12;
+    return {
+      x: square.x - (size - upgradeSquareSize) / 2,
+      y: squareY - (size - upgradeSquareSize),
+      width: size,
+      height: size
+    };
+  }
+
+  if (square.upgrade === "weakPoints") {
+    const size = Math.min(weakPointUpgradeImageSize, getGameAreaWidth());
+    const x = Math.max(0, Math.min(
+      square.x - (size - upgradeSquareSize) / 2,
+      getGameAreaWidth() - size
+    ));
+    return {
+      x,
+      y: groundY - size,
+      width: size,
+      height: size
+    };
+  }
+
+  return {
+    x: square.x,
+    y: squareY,
+    width: upgradeSquareSize,
+    height: upgradeSquareSize
+  };
+}
+
+function getUpgradeGroundY() {
+  const foregroundHeight = canvas.height * foregroundHeightRatio;
+  return Math.round(
+    canvas.height - foregroundHeight * (1 - foregroundGroundYRatio)
+  );
+}
+
+function getUpgradeAreaTop() {
+  const reservedHeight = Math.max(
+    upgradeSquareSize + 12,
+    Math.min(weakPointUpgradeImageSize, getGameAreaWidth())
+  );
+  return getUpgradeGroundY() - reservedHeight;
+}
 // Muuta pelialueen kokoa ja päivitä kolikoiden symbolin sijainti
 function resizeCanvas() {
   const bounds = canvas.getBoundingClientRect();
@@ -133,6 +204,22 @@ function resizeCanvas() {
   for (const square of upgradeSquares) {
     square.x = Math.max(0, Math.min(maxX, square.x));
   }
+  coinRadius = Math.min(
+    180,
+    canvas.width * 0.18,
+    canvas.height * 0.3,
+    Math.max(0, canvas.width / 2 - upgradeSquareSize - 16)
+  );
+  coinCenterX = canvas.width / 2;
+  coinCenterY = canvas.height - coinRadius;
+  for (const square of upgradeSquares) {
+    square.x = Math.min(square.x, Math.max(0, getGameAreaWidth() - upgradeSquareSize));
+  }
+  for (const point of weakPoints) window.clearTimeout(point.expirationTimer);
+  weakPoints.length = 0;
+  for (const kiehkura of kiehkuras) window.clearTimeout(kiehkura.expirationTimer);
+  kiehkuras.length = 0;
+  activeKiehkuraSlider = null;
   draw();
 }
 // Hae tallennettu arvo ja varmista, että se on kelvollinen numero
@@ -254,6 +341,11 @@ loadGameState();
 
 
 
+
+
+
+
+
 // kolikoiden laskenta
 
 // Laske kolikoiden määrä per klikkaus
@@ -274,7 +366,6 @@ function getCoinsForClicks(clickCount) {
   const critChance = getCritChance();
   let earnings = 0;
   let critCountForClicks = 0;
-  isCrit: critCountForClicks > 0;
 
   for (let click = 0; click < clickCount; click++) {
     const isCrit = Math.random() < critChance;
@@ -306,6 +397,17 @@ function getCanvasPosition(event) {
     y: (event.clientY - rect.top) * canvas.height / rect.height
   };
 }
+
+
+
+
+
+
+
+//piirto//
+
+
+
 
 
 
@@ -346,7 +448,8 @@ function draw() {
 // Piirrä ostetut päivitykset
 
   for (const square of upgradeSquares) {
-    const y = canvas.height - upgradeSquareSize;
+    const y = getUpgradeGroundY() - upgradeSquareSize;
+    const bounds = getUpgradeBounds(square);
     if (square.upgrade === "autoClicker") {
       if (autoClickerImage.complete && autoClickerImage.naturalWidth > 0) {
         const frameWidth = autoClickerImage.naturalWidth / autoClickerFrameCount;
@@ -362,11 +465,9 @@ function draw() {
           autoClickerDrawHeight
         );
       }
-      // Piirrä varjostus auto-clickerille
     } else if (square.upgrade === "crit" &&
         critLanternImage.complete && critLanternImage.naturalWidth > 0) {
       const frameWidth = critLanternImage.naturalWidth / critLanternFrameCount;
-      const critLanternSize = upgradeSquareSize + 12;
       context.shadowColor = "rgba(248, 45, 18, 0.9)";
       context.shadowBlur = critLanternGlowFrames[square.critFrameIndex];
       context.drawImage(
@@ -375,10 +476,10 @@ function draw() {
         0,
         frameWidth,
         critLanternImage.naturalHeight,
-        square.x - (critLanternSize - upgradeSquareSize) / 2,
-        y - (critLanternSize - upgradeSquareSize),
-        critLanternSize,
-        critLanternSize
+        bounds.x,
+        bounds.y,
+        bounds.width,
+        bounds.height
       );
       context.shadowBlur = 0;
     } else if (square.upgrade === "moreClickValue") {
@@ -389,10 +490,10 @@ function draw() {
           moreclickvalueImageCrop.y,
           moreclickvalueImageCrop.width,
           moreclickvalueImageCrop.height,
-          square.x,
-          y,
-          upgradeSquareSize,
-          upgradeSquareSize
+          bounds.x,
+          bounds.y,
+          bounds.width,
+          bounds.height
         );
       } else {
         context.fillStyle = square.color;
@@ -400,27 +501,21 @@ function draw() {
       }
     } else if (square.upgrade === "weakPoints" &&
         weakPointImage.complete && weakPointImage.naturalWidth > 0) {
-      const weakPointImageSize = coinRadius;
-      const weakPointImageX = Math.max(
-        0,
-        Math.min(
-          square.x + (upgradeSquareSize - weakPointImageSize) / 1.5,
-          getGameAreaWidth() - weakPointImageSize
-        )
-      );
-      const weakPointImageY = Math.max(
-        0,
-        Math.min(
-          y + (upgradeSquareSize - weakPointImageSize) / 1.5,
-          canvas.height - weakPointImageSize
-        )
-      );
       context.drawImage(
         weakPointImage,
-        weakPointImageX,
-        weakPointImageY,
-        weakPointImageSize,
-        weakPointImageSize
+        bounds.x,
+        bounds.y,
+        bounds.width,
+        bounds.height
+      );
+    } else if (square.upgrade === "KiehkuraPoints" &&
+        kiehkuraImage.complete && kiehkuraImage.naturalWidth > 0) {
+      context.drawImage(
+        kiehkuraImage,
+        bounds.x,
+        bounds.y,
+        bounds.width,
+        bounds.height
       );
     } else {
       context.fillStyle = square.color;
@@ -446,16 +541,31 @@ function draw() {
       );
     }
   }
-// Piirrä Kiehkura-pisteet ja yhdistä ne viivalla
+// Piirrä Kiehkura-liukupolku ja sen pallo
   for (const kiehkura of kiehkuras) {
-    context.beginPath();
-    context.moveTo(kiehkura.points[0].x, kiehkura.points[0].y);
-    for (let index = 1; index < kiehkura.points.length; index++) {
-      context.lineTo(kiehkura.points[index].x, kiehkura.points[index].y);
+    context.save();
+    const sliderCanvasWidth = Math.max(1, Math.ceil(canvas.width * kiehkuraSliderPixelScale));
+    const sliderCanvasHeight = Math.max(1, Math.ceil(canvas.height * kiehkuraSliderPixelScale));
+    if (kiehkuraSliderCanvas.width !== sliderCanvasWidth ||
+        kiehkuraSliderCanvas.height !== sliderCanvasHeight) {
+      kiehkuraSliderCanvas.width = sliderCanvasWidth;
+      kiehkuraSliderCanvas.height = sliderCanvasHeight;
     }
-    context.lineWidth = 5;
-    context.strokeStyle = "rgba(255, 255, 255, .7)";
-    context.stroke();
+
+    kiehkuraSliderContext.setTransform(
+      kiehkuraSliderPixelScale,
+      0,
+      0,
+      kiehkuraSliderPixelScale,
+      0,
+      0
+    );
+    kiehkuraSliderContext.clearRect(0, 0, canvas.width, canvas.height);
+    kiehkuraSliderContext.beginPath();
+    kiehkuraSliderContext.moveTo(kiehkura.points[0].x, kiehkura.points[0].y);
+    for (let index = 1; index < kiehkura.points.length; index++) {
+      kiehkuraSliderContext.lineTo(kiehkura.points[index].x, kiehkura.points[index].y);
+    }
 // Piirrä Kiehkura-pisteet
     kiehkura.points.forEach((point, index) => {
       context.beginPath();
@@ -475,6 +585,26 @@ function draw() {
       context.textBaseline = "middle";
       context.fillText(String(index + 1), point.x, point.y);
     });
+    kiehkuraSliderContext.lineCap = "round";
+    kiehkuraSliderContext.lineJoin = "round";
+    kiehkuraSliderContext.lineWidth = kiehkuraSliderTrackWidth + 35;
+    kiehkuraSliderContext.strokeStyle = "#94c9bf";
+    kiehkuraSliderContext.stroke();
+    kiehkuraSliderContext.lineWidth = kiehkuraSliderTrackWidth;
+    kiehkuraSliderContext.strokeStyle = "#6A8A99";
+    kiehkuraSliderContext.stroke();
+
+    context.imageSmoothingEnabled = false;
+    context.drawImage(kiehkuraSliderCanvas, 0, 0, canvas.width, canvas.height);
+    const ball = kiehkura.ballPosition;
+    context.drawImage(
+      kiehkuraBallCanvas,
+      ball.x - kiehkuraRadius,
+      ball.y - kiehkuraRadius,
+      kiehkuraRadius * 2,
+      kiehkuraRadius * 2
+    );
+    context.restore();
   }
 }
 // Piirrä auto-clicker-kuva, kun se on ladattu
@@ -493,6 +623,10 @@ moreclickvalueImage.addEventListener("error", () => {
 weakPointImage.addEventListener("load", draw);
 weakPointImage.addEventListener("error", () => {
   console.error("Could not load the weak point upgrade image.");
+});
+kiehkuraImage.addEventListener("load", draw);
+kiehkuraImage.addEventListener("error", () => {
+  console.error("Could not load the Kiehkura building image.");
 });
 weakPointImage2.addEventListener("load", () => {
   draw();
@@ -614,27 +748,49 @@ function earnCoins(amount, x, y, isCrit = false) {
 
  // weak points spawnin hallinta //
 // Luo Weak Pointin satunnaiseen sijaintiin
-  function spawnWeakPoint() {
-    const gameAreaWidth = Math.max(weakPointRadius * 2, getGameAreaWidth());
-    const minY = Math.min(96, canvas.height / 4);
-    const maxY = Math.max(minY + weakPointRadius, canvas.height - 110);
-    const point = {
-      x: weakPointRadius + Math.random() * (gameAreaWidth - weakPointRadius * 2),
-      y: minY + Math.random() * (maxY - minY),
-      frameIndex: 0,
-      lastFrameAt: null,
-      expirationTimer: null,
-    };
-    point.expirationTimer = window.setTimeout(() => {
-      const index = weakPoints.indexOf(point);
-      if (index === -1) return;
+function spawnWeakPoint() {
+  const gameAreaWidth = getGameAreaWidth();
+  const minX = weakPointRadius;
+  const maxX = gameAreaWidth - weakPointRadius;
+  const minY = Math.min(96, canvas.height / 4);
+  const maxY = getUpgradeAreaTop() - weakPointRadius - 24;
+  if (maxX < minX || maxY < minY) return;
 
-      weakPoints.splice(index, 1);
-      draw();
-    }, weakPointLifetime);
-    weakPoints.push(point);
-    animateUpgradeBuildings();
+  let point = null;
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const candidate = {
+      x: minX + Math.random() * (maxX - minX),
+      y: minY + Math.random() * (maxY - minY)
+    };
+    const overlapsWeakPoint = weakPoints.some(
+      (existing) => Math.hypot(candidate.x - existing.x, candidate.y - existing.y) <
+        weakPointRadius * 2 + 16
+    );
+    const overlapsKiehkura = kiehkuras.some((kiehkura) =>
+      kiehkura.points.some((existing) =>
+        Math.hypot(candidate.x - existing.x, candidate.y - existing.y) <
+          weakPointRadius + kiehkuraRadius + 16
+      )
+    );
+    if (!overlapsWeakPoint && !overlapsKiehkura) {
+      point = candidate;
+      break;
+    }
   }
+  if (point === null) return;
+
+  point.frameIndex = 0;
+  point.lastFrameAt = null;
+  point.expirationTimer = window.setTimeout(() => {
+    const index = weakPoints.indexOf(point);
+    if (index === -1) return;
+
+    weakPoints.splice(index, 1);
+    draw();
+  }, weakPointLifetime);
+  weakPoints.push(point);
+  animateUpgradeBuildings();
+}
 // Käynnistä Weak Points -spawnin ajastin, jos se ei ole jo käynnissä
 function startWeakPointSpawner() {
   if (weakPointSpawnTimer !== null) return;
@@ -665,19 +821,26 @@ function removeKiehkura(kiehkura) {
 
   kiehkuras.splice(index, 1);
   window.clearTimeout(kiehkura.expirationTimer);
+  if (activeKiehkuraSlider === kiehkura) activeKiehkuraSlider = null;
   draw();
 }
 
-// Luo kuuden pallon ketjun pelialueelle.
+// Luo liukupolku pelialueelle.
 function spawnKiehkura() {
   if (KiehkuraPointsCount < 5 && kiehkuras.length >= 1) return;
-  const gameAreaWidth = Math.max(kiehkuraRadius * 2, getGameAreaWidth());
+  const gameAreaWidth = getGameAreaWidth();
   const minX = kiehkuraRadius;
-  const maxX = Math.max(minX, gameAreaWidth - kiehkuraRadius);
+  const maxX = gameAreaWidth - kiehkuraRadius;
   const minY = Math.min(canvas.height / 2, Math.max(kiehkuraRadius + 12, 96));
-  const maxY = Math.max(minY, canvas.height - kiehkuraRadius - 110);
+  const maxY = getUpgradeAreaTop() - kiehkuraRadius - 24;
+  if (maxX < minX || maxY < minY) {
+    console.warn("No room to spawn a non-overlapping Kiehkura.");
+    return;
+  }
   const pointDistance = kiehkuraRadius * 2 + 4;
   const minimumDistanceSquared = pointDistance * pointDistance - 0.000001;
+  const weakPointDistance = kiehkuraRadius + weakPointRadius + 16;
+  const weakPointDistanceSquared = weakPointDistance * weakPointDistance;
   const occupiedPoints = [];
   for (const existingKiehkura of kiehkuras) {
     for (const point of existingKiehkura.points) occupiedPoints.push(point);
@@ -690,6 +853,11 @@ function spawnKiehkura() {
       const deltaX = candidate.x - point.x;
       const deltaY = candidate.y - point.y;
       if (deltaX * deltaX + deltaY * deltaY < minimumDistanceSquared) return false;
+    }
+    for (const weakPoint of weakPoints) {
+      const deltaX = candidate.x - weakPoint.x;
+      const deltaY = candidate.y - weakPoint.y;
+      if (deltaX * deltaX + deltaY * deltaY < weakPointDistanceSquared) return false;
     }
     for (const point of points) {
       const deltaX = candidate.x - point.x;
@@ -756,9 +924,20 @@ function spawnKiehkura() {
     console.warn("No room to spawn a non-overlapping Kiehkura.");
     return;
   }
-// Merkitse kaikki pisteet painamattomiksi ja luo Kiehkura-objekti
-  for (const point of points) point.pressed = false;
-  const kiehkura = { points, nextPoint: 0, expirationTimer: null };
+  const totalLength = points.slice(1).reduce(
+    (length, point, index) =>
+      length + Math.hypot(point.x - points[index].x, point.y - points[index].y),
+    0
+  );
+  const firstPoint = points[0];
+  const kiehkura = {
+    points,
+    totalLength,
+    progress: 0,
+    ballPosition: { x: firstPoint.x, y: firstPoint.y },
+    dragging: false,
+    expirationTimer: null
+  };
   kiehkura.expirationTimer = window.setTimeout(
     () => removeKiehkura(kiehkura),
     weakPointLifetime + (KiehkuraPointsCount >= 5 ? 2000 : 0)
@@ -787,6 +966,7 @@ function clearKiehkuras() {
     window.clearTimeout(kiehkura.expirationTimer);
   }
   kiehkuras.length = 0;
+  activeKiehkuraSlider = null;
 }
 
 function activateMoneyBonus() {
@@ -811,47 +991,86 @@ function getKiehkuraReward() {
   return (60 + getCoinsPerClick() * 3) * (1 + KiehkuraPointsCount * 0.25);
 }
 
-function getKiehkuraPointProgress(start, end, point) {
-  const deltaX = end.x - start.x;
-  const deltaY = end.y - start.y;
-  const lengthSquared = deltaX * deltaX + deltaY * deltaY;
-  const projection = lengthSquared === 0
-    ? 0
-    : Math.max(0, Math.min(1, ((point.x - start.x) * deltaX + (point.y - start.y) * deltaY) / lengthSquared));
-  const closestX = start.x + deltaX * projection;
-  const closestY = start.y + deltaY * projection;
-  return Math.hypot(point.x - closestX, point.y - closestY) <= kiehkuraRadius
-    ? projection
-    : null;
-}
-// Tarkista, onko hiiren osoitin Kiehkuran pisteiden päällä ja merkitse ne painetuiksi
-function traceKiehkuras(position, previousPosition) {
-  if (!pointerDown) return;
+function getKiehkuraSliderProjection(kiehkura, position) {
+  let distanceAlongPath = 0;
+  let closestProjection = null;
+  let closestDistanceSquared = Infinity;
 
-  let progressed = false;
-  const start = previousPosition || position;
+  for (let index = 0; index < kiehkura.points.length - 1; index++) {
+    const start = kiehkura.points[index];
+    const end = kiehkura.points[index + 1];
+    const deltaX = end.x - start.x;
+    const deltaY = end.y - start.y;
+    const segmentLengthSquared = deltaX * deltaX + deltaY * deltaY;
+    const segmentLength = Math.sqrt(segmentLengthSquared);
+    const progress = Math.max(0, Math.min(
+      1,
+      ((position.x - start.x) * deltaX + (position.y - start.y) * deltaY) /
+        segmentLengthSquared
+    ));
+    const x = start.x + deltaX * progress;
+    const y = start.y + deltaY * progress;
+    const offsetX = position.x - x;
+    const offsetY = position.y - y;
+    const distanceSquared = offsetX * offsetX + offsetY * offsetY;
+
+    if (distanceSquared < closestDistanceSquared) {
+      closestDistanceSquared = distanceSquared;
+      closestProjection = {
+        x,
+        y,
+        progress: distanceAlongPath + segmentLength * progress
+      };
+    }
+    distanceAlongPath += segmentLength;
+  }
+
+  if (closestProjection === null) return null;
+  return {
+    ...closestProjection,
+    distance: Math.sqrt(closestDistanceSquared)
+  };
+}
+
+function beginKiehkuraSlider(position) {
   for (let index = kiehkuras.length - 1; index >= 0; index--) {
     const kiehkura = kiehkuras[index];
-    let lastHitProgress = 0;
-    while (kiehkura.nextPoint < kiehkura.points.length) {
-      const point = kiehkura.points[kiehkura.nextPoint];
-      const hitProgress = getKiehkuraPointProgress(start, position, point);
-      if (hitProgress === null || hitProgress < lastHitProgress) break;
+    if (Math.hypot(
+      position.x - kiehkura.ballPosition.x,
+      position.y - kiehkura.ballPosition.y
+    ) > kiehkuraRadius) continue;
 
-      point.pressed = true;
-      lastHitProgress = hitProgress;
-      kiehkura.nextPoint++;
-      progressed = true;
-    }
-
-    if (kiehkura.nextPoint === kiehkura.points.length) {
-      removeKiehkura(kiehkura);
-      activateMoneyBonus();
-      earnCoins(getKiehkuraReward(), pointerX, pointerY);
-    }
+    activeKiehkuraSlider = kiehkura;
+    kiehkura.dragging = true;
+    suppressNextClick = true;
+    return true;
   }
-  if (progressed) suppressNextClick = true;
-  if (progressed) draw();
+  return false;
+}
+
+function traceKiehkuraSlider(position) {
+  const kiehkura = activeKiehkuraSlider;
+  if (!pointerDown || !kiehkura || !kiehkura.dragging) return;
+
+  const projection = getKiehkuraSliderProjection(kiehkura, position);
+  if (!projection || projection.distance > kiehkuraRadius) return;
+
+  kiehkura.progress = projection.progress;
+  kiehkura.ballPosition = { x: projection.x, y: projection.y };
+  suppressNextClick = true;
+
+  if (kiehkura.progress >= kiehkura.totalLength - 1) {
+    removeKiehkura(kiehkura);
+    activateMoneyBonus();
+    earnCoins(getKiehkuraReward(), pointerX, pointerY);
+    return;
+  }
+  draw();
+}
+
+function endKiehkuraSlider() {
+  if (activeKiehkuraSlider) activeKiehkuraSlider.dragging = false;
+  activeKiehkuraSlider = null;
 }
 
 function collectWeakPointAtPosition(position, clientX, clientY) {
@@ -869,7 +1088,7 @@ function collectWeakPointAtPosition(position, clientX, clientY) {
 }
 
 function getUpgradeSquareAtPosition(position) {
-  const y = canvas.height - upgradeSquareSize;
+  const y = getUpgradeGroundY() - upgradeSquareSize;
   for (let index = upgradeSquares.length - 1; index >= 0; index--) {
     const square = upgradeSquares[index];
     if (
@@ -912,10 +1131,6 @@ function startAutoClicker() {
     const y = bounds.top + coinCenterY * bounds.height / canvas.height;
     const result = getCoinsForClicks(autoClickerCount);
     earnCoins(result.amount, x, y, result.isCrit);
-    return {
-  amount: earnings,
-  isCrit: critCountForClicks > 0
-};
   }, 1000);
 }
 
@@ -949,18 +1164,16 @@ document.getElementById("settingsButton").addEventListener("click", () => {
 canvas.addEventListener("pointermove", (event) => {
   pointerX = event.clientX;
   pointerY = event.clientY;
-// Tarkista, onko hiiren osoitin Kiehkuran pisteiden päällä ja merkitse ne painetuiksi
   const position = getCanvasPosition(event);
   if (position !== null) {
     if (draggedUpgradeSquare !== null) {
       moveDraggedUpgradeSquare(position);
     } else {
-      traceKiehkuras(position, lastCanvasPointerPosition);
+      traceKiehkuraSlider(position);
       if (pointerDown && collectWeakPointAtPosition(position, event.clientX, event.clientY)) {
         suppressNextClick = true;
       }
     }
-    lastCanvasPointerPosition = position;
   }
 });
 // Lisää hiiren painalluksen kuuntelija
@@ -970,16 +1183,14 @@ canvas.addEventListener("pointerdown", (event) => {
   pointerDown = true;
   pointerX = event.clientX;
   pointerY = event.clientY;
-  lastCanvasPointerPosition = getCanvasPosition(event);
-  if (lastCanvasPointerPosition !== null) {
-    draggedUpgradeSquare = getUpgradeSquareAtPosition(lastCanvasPointerPosition);
+  const position = getCanvasPosition(event);
+  if (position !== null) {
+    draggedUpgradeSquare = getUpgradeSquareAtPosition(position);
     if (draggedUpgradeSquare !== null) {
-      upgradeDragOffsetX = lastCanvasPointerPosition.x - draggedUpgradeSquare.x;
-      suppressNextClick = true;
-      canvas.classList.add("dragging");
+      upgradeDragOffsetX = position.x - draggedUpgradeSquare.x;
     } else {
-      traceKiehkuras(lastCanvasPointerPosition, lastCanvasPointerPosition);
-      if (collectWeakPointAtPosition(lastCanvasPointerPosition, event.clientX, event.clientY)) {
+      beginKiehkuraSlider(position);
+      if (collectWeakPointAtPosition(position, event.clientX, event.clientY)) {
         suppressNextClick = true;
       }
     }
@@ -996,7 +1207,7 @@ canvas.addEventListener("pointerup", (event) => {
       moveDraggedUpgradeSquare(position);
       saveGameState();
     } else {
-      traceKiehkuras(position, lastCanvasPointerPosition);
+      traceKiehkuraSlider(position);
       if (collectWeakPointAtPosition(position, event.clientX, event.clientY)) {
         suppressNextClick = true;
       }
@@ -1006,15 +1217,16 @@ canvas.addEventListener("pointerup", (event) => {
   upgradeDragOffsetX = 0;
   canvas.classList.remove("dragging");
   pointerDown = false;
-  lastCanvasPointerPosition = null;
+  endKiehkuraSlider();
 });
+
 // Lisää hiiren poistumisen kuuntelija 
 canvas.addEventListener("pointercancel", () => {
   pointerDown = false;
-  lastCanvasPointerPosition = null;
   draggedUpgradeSquare = null;
   upgradeDragOffsetX = 0;
   canvas.classList.remove("dragging");
+  endKiehkuraSlider();
   suppressNextClick = false;
 });
 // Lisää hiiren klikkauksen kuuntelija
@@ -1121,7 +1333,6 @@ document.getElementById("resetButton").addEventListener("click", () => {
   moneyBonusExpiryTimer = null;
   moneyBonusUntil = 0;
   pointerDown = false;
-  lastCanvasPointerPosition = null;
   suppressNextClick = false;
   draggedUpgradeSquare = null;
   upgradeDragOffsetX = 0;
@@ -1158,3 +1369,51 @@ if (KiehkuraPointsCount > 0) {
   startKiehkuraSpawner();
 }
 draw();
+const playerNameInput = document.getElementById("playerName");
+const saveScoreButton = document.getElementById("saveScoreButton");
+const leaderboardList = document.getElementById("leaderboardList");
+
+async function getLeaderboard() {
+  return window.LeaderboardApi.getLeaderboard();
+}
+
+async function renderLeaderboard() {
+  try {
+    const leaderboard = await getLeaderboard();
+
+    leaderboardList.replaceChildren();
+
+    for (const entry of leaderboard) {
+      const item = document.createElement("li");
+      item.textContent = `${entry.name}: ${entry.score}`;
+      leaderboardList.appendChild(item);
+    }
+  } catch (error) {
+    console.error(error);
+
+    leaderboardList.replaceChildren();
+
+    const item = document.createElement("li");
+    item.textContent = "Leaderboardin lataus epäonnistui.";
+    leaderboardList.appendChild(item);
+  }
+}
+
+saveScoreButton.addEventListener("click", async () => {
+  const name = playerNameInput.value.trim();
+
+  if (name === "") {
+    alert("Anna nimimerkki.");
+    return;
+  }
+
+  try {
+    await window.LeaderboardApi.saveScore(name, Math.floor(coins));
+    await renderLeaderboard();
+  } catch (error) {
+    console.error(error);
+    alert("Pisteiden tallennus epäonnistui.");
+  }
+});
+
+renderLeaderboard();

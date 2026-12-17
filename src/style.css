@@ -37,6 +37,16 @@ main,
   image-rendering: pixelated;
 }
 
+#playerName
+{
+color: rgb(243, 243, 242);
+border-color: #FFBF00;
+background:#630303;
+
+
+
+}
+
 .game::after {
   position: absolute;
   z-index: 1;
