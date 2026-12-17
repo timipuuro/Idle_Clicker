@@ -4,7 +4,7 @@
   color-scheme: dark;
   font-family: "Press Start 2P", monospace;
   color: #fff;
-  background: #070313;
+  background: #03193F;
 }
 
 * {
@@ -30,7 +30,18 @@ main,
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  background: linear-gradient(135deg, #05011b, #13000e, #070313);
+  background: #304960 url("../textures/Test.png") center bottom / cover no-repeat;
+  image-rendering: pixelated;
+}
+
+.game::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: url("../textures/ForeGround.png") center bottom / 100% auto no-repeat;
+  content: "";
+  image-rendering: pixelated;
+  pointer-events: none;
 }
 
 #gameCanvas {
@@ -40,7 +51,7 @@ main,
   display: block;
   width: 100%;
   height: 100%;
-  background: #1f0153;
+  background: transparent;
   cursor: pointer;
   image-rendering: pixelated;
 }
@@ -73,15 +84,18 @@ h1 {
   z-index: 2;
   top: 50%;
   right: 24px;
-  width: min(340px, calc(32vw - 24px));
+  width: min(400px, calc(32vw - 24px));
   min-width: 230px;
   max-height: max(120px, calc(100dvh - 180px));
-  padding: 16px;
+  padding: 36px;
   overflow-y: auto;
   transform: translateY(-50%);
-  border: 2px solid rgba(255, 255, 255, .2);
-  border-radius: 12px;
-  background: rgba(15, 5, 39, .94);
+  background-color: #FFBF00;
+  background-image: url("../textures/tausta.png");
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  image-rendering: pixelated;
   box-shadow: 0 8px 32px rgba(0, 0, 0, .45);
 }
 
@@ -107,21 +121,49 @@ h1 {
   line-height: 1.6;
 }
 
-#Popup button,
-#settingsPanel button,
+
 .gameControls button {
-  min-height: 48px;
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: #681b42;
+  min-height: 24px;
+  padding: 8px 10px;
+  border-radius: 4px;
+   background-color: #FFBF00;
+  background-image: url("../textures/tausta.png");
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  image-rendering: pixelated;
   color: #fff;
   font: inherit;
   font-size: 12px;
   line-height: 1.5;
   cursor: pointer;
 }
-
+#Popup button,
+#settingsPanel button{
+  min-height: 10px;
+  padding: 4px 8px;
+  border-radius: 4px;
+   background-color: #720000;
+  image-rendering: pixelated;
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+  cursor: pointer;
+}
 #Popup button {
+  flex: 0 0 auto;
+}
+
+#Popup button,
+#settingsPanel button {
+  width: 75%;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+#extras button,
+#settingsPanel button {
   flex: 0 0 auto;
 }
 
@@ -131,8 +173,9 @@ h1 {
 
 #Popup button:hover,
 #settingsPanel button:hover,
+#extras button:hover,
 .gameControls button:hover {
-  background: #872658;
+  background: #720000;
 }
 
 #Popup button:focus-visible,
