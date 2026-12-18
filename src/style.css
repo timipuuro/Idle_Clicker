@@ -4,7 +4,7 @@
   color-scheme: dark;
   font-family: "Press Start 2P", monospace;
   color: #fff;
-  background: #03193F;
+  background: #070313;
 }
 
 * {
@@ -30,8 +30,21 @@ main,
   position: relative;
   isolation: isolate;
   overflow: hidden;
+
+  background: rgb(1, 60, 94);
+
   background: #304960 url("../textures/Test.png") center bottom / cover no-repeat;
   image-rendering: pixelated;
+}
+
+#playerName
+{
+color: rgb(243, 243, 242);
+border-color: #FFBF00;
+background:#630303;
+
+
+
 }
 
 .game::after {
@@ -42,6 +55,11 @@ main,
   content: "";
   image-rendering: pixelated;
   pointer-events: none;
+
+}
+
+.coin-popup.crit {
+  color: #ff0000;
 }
 
 #gameCanvas {
@@ -51,7 +69,11 @@ main,
   display: block;
   width: 100%;
   height: 100%;
+
+  background: rgb(1, 60, 94);
+
   background: transparent;
+
   cursor: pointer;
   image-rendering: pixelated;
 }
@@ -59,6 +81,10 @@ main,
 #gameCanvas:focus-visible {
   outline: 3px solid #ffd36a;
   outline-offset: -6px;
+}
+
+#gameCanvas.dragging {
+  cursor: grabbing;
 }
 
 h1 {
@@ -123,6 +149,12 @@ h1 {
 
 
 .gameControls button {
+
+  min-height: 48px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #7c0101;
+
   min-height: 24px;
   padding: 8px 10px;
   border-radius: 4px;
@@ -145,6 +177,7 @@ h1 {
   border-radius: 4px;
    background-color: #720000;
   image-rendering: pixelated;
+
   color: #fff;
   font: inherit;
   font-size: 12px;
@@ -247,3 +280,5 @@ h1 {
     animation-duration: 1s;
   }
 }
+
+.coin-popup.crit { color: red; }

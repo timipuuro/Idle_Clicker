@@ -48,6 +48,8 @@ let pointerX = 0;
 let pointerY = 0;
 let pointerDown = false;
 let suppressNextClick = false;
+let draggedUpgradeSquare = null;
+let upgradeDragOffsetX = 0;
 let activeKiehkuraSlider = null;
 
 const boughtUpgrades = {
@@ -106,6 +108,7 @@ const autoClickerDrawWidth = 72;
 const autoClickerDrawHeight = 58;
 let autoClickerFrameIndex = 0;
 let lastAutoClickerFrameAt = null;
+const moreclickvalueImageCrop = { x: 159, y: 260, width: 200, height: 190 };
 
 // Luo satunnaisen aloituskehyksen CritLantern-animaatiolle
 function createCritLanternAnimation(upgrade) {
@@ -268,6 +271,7 @@ boughtUpgrades.KiehkuraPoints = KiehkuraPointsCount;
               square.x,
               Math.max(0, getGameAreaWidth() - upgradeSquareSize)
             ),
+
             color: upgradeSquareColors[upgrade],
             upgrade,
             ...createCritLanternAnimation(upgrade)
@@ -351,18 +355,28 @@ function getCoinsForClicks(clickCount) {
   const coinsPerClick = getCoinsPerClick();
   const critChance = getCritChance();
   let earnings = 0;
+  let critCountForClicks = 0;
 
   for (let click = 0; click < clickCount; click++) {
-    earnings += coinsPerClick * (Math.random() < critChance ? 2 : 1);
+    const isCrit = Math.random() < critChance;
+    earnings += coinsPerClick * (isCrit ? 2 : 1);
+    if (isCrit) critCountForClicks++;
   }
 
-  return earnings;
+  return {
+    amount: earnings,
+    isCrit: clickCount === 1 && critCountForClicks === 1
+  };
 }
 
 function getWeakPointReward() {
   const baseReward = 15 + getCoinsPerClick() * 1.5;
   const rewardBeforeCrit = baseReward * (1 + weakPointsCount * 0.5) + weakPointsCount * 10;
-  return rewardBeforeCrit * (Math.random() < getCritChance() ? 2 : 1);
+  const isCrit = Math.random() < getCritChance();
+  return {
+    amount: rewardBeforeCrit * (isCrit ? 2 : 1),
+    isCrit
+  };
 }
 
 function getCanvasPosition(event) {
@@ -441,7 +455,10 @@ function draw() {
           autoClickerDrawHeight
         );
       }
+
+
       // Piirrä varjostus CritLanternille, jos se on ladattu ja sillä on päivitys
+
     } else if (square.upgrade === "crit" &&
         critLanternImage.complete && critLanternImage.naturalWidth > 0) {
       const frameWidth = critLanternImage.naturalWidth / critLanternFrameCount;
@@ -463,6 +480,12 @@ function draw() {
       if (moreclickvalueImage.complete && moreclickvalueImage.naturalWidth > 0) {
         context.drawImage(
           moreclickvalueImage,
+
+          moreclickvalueImageCrop.x,
+          moreclickvalueImageCrop.y,
+          moreclickvalueImageCrop.width,
+          moreclickvalueImageCrop.height,
+
           bounds.x,
           bounds.y,
           bounds.width,
@@ -539,6 +562,27 @@ function draw() {
     for (let index = 1; index < kiehkura.points.length; index++) {
       kiehkuraSliderContext.lineTo(kiehkura.points[index].x, kiehkura.points[index].y);
     }
+
+// Piirrä Kiehkura-pisteet
+    kiehkura.points.forEach((point, index) => {
+      context.beginPath();
+      context.arc(point.x, point.y, kiehkuraRadius, 0, Math.PI * 2);
+      context.fillStyle = point.pressed
+        ? "#ffcc00"
+        : index === kiehkura.nextPoint
+          ? "#ff8c42"
+          : "#7c4dff";
+      context.fill();
+      context.lineWidth = 3;
+      context.strokeStyle = "#ffffff";
+      context.stroke();
+      context.fillStyle = "#ffffff";
+      context.font = "14px sans-serif";
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.fillText(String(index + 1), point.x, point.y);
+    });
+
     kiehkuraSliderContext.lineCap = "round";
     kiehkuraSliderContext.lineJoin = "round";
     kiehkuraSliderContext.lineWidth = kiehkuraSliderTrackWidth + 35;
@@ -675,9 +719,10 @@ function UpgradeBuildings(upgrade) {
 }
 
 // Näytä kolikoiden popup
-function showCoinPopup(amount, x, y) {
+function showCoinPopup(amount, x, y, isCrit = false) {
   const coinPopup = document.createElement("span");
   coinPopup.className = "coin-popup";
+  if (isCrit) coinPopup.classList.add("crit");
   coinPopup.textContent = `+${amount}`;
   coinPopup.setAttribute("aria-hidden", "true");
   const bounds = gameView.getBoundingClientRect();
@@ -687,12 +732,12 @@ function showCoinPopup(amount, x, y) {
   gameView.appendChild(coinPopup);
 }
 // Lisää kolikoita ja näytä popup
-function earnCoins(amount, x, y) {
+function earnCoins(amount, x, y, isCrit = false) {
   const adjustedAmount = Math.round(amount * getIncomeMultiplier() * 100) / 100;
   coins = Math.round((coins + adjustedAmount) * 100) / 100;
   saveGameState();
   draw();
-  showCoinPopup(adjustedAmount, x, y);
+  showCoinPopup(adjustedAmount, x, y, isCrit);
 }
 
 
@@ -1033,11 +1078,41 @@ function collectWeakPointAtPosition(position, clientX, clientY) {
 
     weakPoints.splice(index, 1);
     window.clearTimeout(point.expirationTimer);
-    earnCoins(getWeakPointReward(), clientX, clientY);
+    const reward = getWeakPointReward();
+    earnCoins(reward.amount, clientX, clientY, reward.isCrit);
     return true;
   }
   return false;
 }
+
+
+function getUpgradeSquareAtPosition(position) {
+  const y = getUpgradeGroundY() - upgradeSquareSize;
+  for (let index = upgradeSquares.length - 1; index >= 0; index--) {
+    const square = upgradeSquares[index];
+    if (
+      position.x >= square.x &&
+      position.x <= square.x + upgradeSquareSize &&
+      position.y >= y &&
+      position.y <= y + upgradeSquareSize
+    ) {
+      return square;
+    }
+  }
+  return null;
+}
+
+function moveDraggedUpgradeSquare(position) {
+  if (draggedUpgradeSquare === null || position === null) return;
+  const maxX = Math.max(0, getGameAreaWidth() - upgradeSquareSize);
+  draggedUpgradeSquare.x = Math.max(
+    0,
+    Math.min(maxX, position.x - upgradeDragOffsetX)
+  );
+  draw();
+}
+
+
 
 // Lopeta auto-clicker, jos se on käynnissä
 function stopAutoClicker() {
@@ -1055,7 +1130,9 @@ function startAutoClicker() {
     const bounds = canvas.getBoundingClientRect();
     const x = bounds.left + coinCenterX * bounds.width / canvas.width;
     const y = bounds.top + coinCenterY * bounds.height / canvas.height;
-    earnCoins(getCoinsForClicks(autoClickerCount), x, y);
+
+    const result = getCoinsForClicks(autoClickerCount);
+    earnCoins(result.amount, x, y, result.isCrit);
   }, 1000);
 }
 
@@ -1091,9 +1168,13 @@ canvas.addEventListener("pointermove", (event) => {
   pointerY = event.clientY;
   const position = getCanvasPosition(event);
   if (position !== null) {
-    traceKiehkuraSlider(position);
-    if (pointerDown && collectWeakPointAtPosition(position, event.clientX, event.clientY)) {
-      suppressNextClick = true;
+    if (draggedUpgradeSquare !== null) {
+      moveDraggedUpgradeSquare(position);
+    } else {
+      traceKiehkuraSlider(position);
+      if (pointerDown && collectWeakPointAtPosition(position, event.clientX, event.clientY)) {
+        suppressNextClick = true;
+      }
     }
   }
 });
@@ -1106,9 +1187,14 @@ canvas.addEventListener("pointerdown", (event) => {
   pointerY = event.clientY;
   const position = getCanvasPosition(event);
   if (position !== null) {
-    beginKiehkuraSlider(position);
-    if (collectWeakPointAtPosition(position, event.clientX, event.clientY)) {
-      suppressNextClick = true;
+    draggedUpgradeSquare = getUpgradeSquareAtPosition(position);
+    if (draggedUpgradeSquare !== null) {
+      upgradeDragOffsetX = position.x - draggedUpgradeSquare.x;
+    } else {
+      beginKiehkuraSlider(position);
+      if (collectWeakPointAtPosition(position, event.clientX, event.clientY)) {
+        suppressNextClick = true;
+      }
     }
   }
   canvas.setPointerCapture(event.pointerId);
@@ -1119,17 +1205,31 @@ canvas.addEventListener("pointerup", (event) => {
   pointerY = event.clientY;
   const position = getCanvasPosition(event);
   if (pointerDown && position !== null) {
-    traceKiehkuraSlider(position);
-    if (collectWeakPointAtPosition(position, event.clientX, event.clientY)) {
-      suppressNextClick = true;
+    if (draggedUpgradeSquare !== null) {
+      moveDraggedUpgradeSquare(position);
+      saveGameState();
+    } else {
+      traceKiehkuraSlider(position);
+      if (collectWeakPointAtPosition(position, event.clientX, event.clientY)) {
+        suppressNextClick = true;
+      }
     }
   }
+  draggedUpgradeSquare = null;
+  upgradeDragOffsetX = 0;
+  canvas.classList.remove("dragging");
   pointerDown = false;
   endKiehkuraSlider();
 });
+
 // Lisää hiiren poistumisen kuuntelija 
 canvas.addEventListener("pointercancel", () => {
   pointerDown = false;
+
+  draggedUpgradeSquare = null;
+  upgradeDragOffsetX = 0;
+  canvas.classList.remove("dragging");
+
   endKiehkuraSlider();
   suppressNextClick = false;
 });
@@ -1152,7 +1252,8 @@ canvas.addEventListener("click", (event) => {
   if (collectWeakPointAtPosition(position, event.clientX, event.clientY)) return;
 
   if (isOverSymbol(event)) {
-    earnCoins(getCoinsForClicks(1), event.clientX, event.clientY);
+    const result = getCoinsForClicks(1);
+    earnCoins(result.amount, event.clientX, event.clientY, result.isCrit);
   }
 });
 
@@ -1237,6 +1338,9 @@ document.getElementById("resetButton").addEventListener("click", () => {
   moneyBonusUntil = 0;
   pointerDown = false;
   suppressNextClick = false;
+  draggedUpgradeSquare = null;
+  upgradeDragOffsetX = 0;
+  canvas.classList.remove("dragging");
   coins = 0;
   autoClickerCost = 45;
   autoClickerCount = 0;
@@ -1269,3 +1373,51 @@ if (KiehkuraPointsCount > 0) {
   startKiehkuraSpawner();
 }
 draw();
+const playerNameInput = document.getElementById("playerName");
+const saveScoreButton = document.getElementById("saveScoreButton");
+const leaderboardList = document.getElementById("leaderboardList");
+
+async function getLeaderboard() {
+  return window.LeaderboardApi.getLeaderboard();
+}
+
+async function renderLeaderboard() {
+  try {
+    const leaderboard = await getLeaderboard();
+
+    leaderboardList.replaceChildren();
+
+    for (const entry of leaderboard) {
+      const item = document.createElement("li");
+      item.textContent = `${entry.name}: ${entry.score}`;
+      leaderboardList.appendChild(item);
+    }
+  } catch (error) {
+    console.error(error);
+
+    leaderboardList.replaceChildren();
+
+    const item = document.createElement("li");
+    item.textContent = "Leaderboardin lataus epäonnistui.";
+    leaderboardList.appendChild(item);
+  }
+}
+
+saveScoreButton.addEventListener("click", async () => {
+  const name = playerNameInput.value.trim();
+
+  if (name === "") {
+    alert("Anna nimimerkki.");
+    return;
+  }
+
+  try {
+    await window.LeaderboardApi.saveScore(name, Math.floor(coins));
+    await renderLeaderboard();
+  } catch (error) {
+    console.error(error);
+    alert("Pisteiden tallennus epäonnistui.");
+  }
+});
+
+renderLeaderboard();
